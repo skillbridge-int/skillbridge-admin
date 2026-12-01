@@ -9,6 +9,7 @@ const SETTING_LABELS = {
   tagline: 'Tagline', about_en: 'About (English)', about_ar: 'About (Arabic)', contact_phone: 'Phone', whatsapp: 'WhatsApp number (with country code)', contact_email: 'Email',
   address_en: 'Address (English)', address_ar: 'Address (Arabic)', bank_name: 'Bank name', bank_account_name: 'Bank account name', bank_account_number: 'Bank account / IBAN',
   wallet_name: 'E-wallet name', wallet_number: 'E-wallet number', payment_note_en: 'Payment note (English)', payment_note_ar: 'Payment note (Arabic)',
+  rate_usd: 'Exchange rate: LYD for 1 USD (needed to confirm USD orders)', rate_eur: 'Exchange rate: LYD for 1 EUR (needed to confirm EUR orders)',
   delivery_fee: 'Delivery fee (LYD)', delivery_note_en: 'Delivery note (English)', delivery_note_ar: 'Delivery note (Arabic)',
 };
 
@@ -33,6 +34,7 @@ function Inner() {
   const [draft, setDraft] = useState({});
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [meta, setMeta] = useState({});
 
   const table = { Courses: 'courses', Teachers: 'teachers', Classes: 'classes', Books: 'books' }[tab];
   const load = useCallback(async () => {
@@ -40,6 +42,10 @@ function Inner() {
       const { data } = await supabase.from('site_settings').select('key,value'); const m = {}; (data || []).forEach((r) => { m[r.key] = r.value; }); setDraft(m); return;
     }
     const { data } = await supabase.from(table).select('*').order('id'); setRows(data || []);
+    if (tab === 'Classes') {
+      const [c, t] = await Promise.all([supabase.from('courses').select('id,teacher_type'), supabase.from('teachers').select('id,teacher_type')]);
+      const m = { courses: {}, teachers: {} }; (c.data || []).forEach((x) => { m.courses[x.id] = x.teacher_type; }); (t.data || []).forEach((x) => { m.teachers[x.id] = x.teacher_type; }); setMeta(m);
+    }
   }, [tab, table]);
   useEffect(() => { setMsg(null); setDraft({}); load(); }, [load]);
 
@@ -89,12 +95,22 @@ function Inner() {
         <b>{r.id} · {r.name || r.title_en}</b>
         {tab === 'Courses' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
+          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 10, display: 'grid', gap: 8 }}>
+            <label style={{ display: 'grid', gap: 4 }}>Taught by
+              <select value={r.teacher_type || 'local'} onChange={(e) => { const f = e.target.value === 'foreign'; set(r.id, 'teacher_type', e.target.value); set(r.id, 'web_currency', f ? (r.web_currency === 'EUR' ? 'EUR' : 'USD') : 'LYD'); }}>
+                <option value="local">Local teachers (priced in LYD)</option><option value="foreign">Foreign teachers (priced in USD or EUR)</option></select></label>
+            {r.teacher_type === 'foreign' && <label style={{ display: 'grid', gap: 4 }}>Website currency
+              <select value={r.web_currency || 'USD'} onChange={(e) => set(r.id, 'web_currency', e.target.value)}><option>USD</option><option>EUR</option></select></label>}
+            <Field label={`Website price (${r.web_currency || 'LYD'}) — leave empty to use the course price in LYD (${r.total_price ?? '—'})`} type="number" value={r.web_price} onChange={(v) => set(r.id, 'web_price', v)} />
+
+            <Check label={r.show_price ? 'Price is SHOWN and the course can be booked online' : 'Price is hidden — visitors see “Price on request” and cannot book online'} value={r.show_price} onChange={(v) => set(r.id, 'show_price', v)} />
+          </div>
           <Field label="Title (Arabic)" value={r.title_ar} onChange={(v) => set(r.id, 'title_ar', v)} />
           <Field label="Level (Arabic)" value={r.level_ar} onChange={(v) => set(r.id, 'level_ar', v)} />
           <Field label="Summary (English)" value={r.summary_en} onChange={(v) => set(r.id, 'summary_en', v)} area />
           <Field label="Summary (Arabic)" value={r.summary_ar} onChange={(v) => set(r.id, 'summary_ar', v)} area />
           <label>Picture (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'image_path', 'site-media', 5242880, e.target.files[0])} /></label>
-          <button disabled={busy} onClick={() => save(r, ['published', 'title_ar', 'level_ar', 'summary_en', 'summary_ar', 'image_path'])}>Save</button></>}
+          <button disabled={busy} onClick={() => save(r, ['published', 'show_price', 'web_price', 'web_currency', 'teacher_type', 'title_ar', 'level_ar', 'summary_en', 'summary_ar', 'image_path'])}>Save</button></>}
         {tab === 'Teachers' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
           <Field label="Name (Arabic)" value={r.name_ar} onChange={(v) => set(r.id, 'name_ar', v)} />
@@ -102,11 +118,24 @@ function Inner() {
           <Field label="Short bio (English)" value={r.bio_en} onChange={(v) => set(r.id, 'bio_en', v)} area />
           <Field label="Short bio (Arabic)" value={r.bio_ar} onChange={(v) => set(r.id, 'bio_ar', v)} area />
           <label>Photo (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'photo_path', 'site-media', 5242880, e.target.files[0])} /></label>
-          <button disabled={busy} onClick={() => save(r, ['published', 'name_ar', 'specialty_ar', 'bio_en', 'bio_ar', 'photo_path'])}>Save</button></>}
+          <label style={{ display: 'grid', gap: 4 }}>Teacher type
+            <select value={r.teacher_type || 'local'} onChange={(e) => set(r.id, 'teacher_type', e.target.value)}><option value="local">Local</option><option value="foreign">Foreign</option></select></label>
+          <button disabled={busy} onClick={() => save(r, ['published', 'teacher_type', 'name_ar', 'specialty_ar', 'bio_en', 'bio_ar', 'photo_path'])}>Save</button></>}
         {tab === 'Classes' && <>
+          {(() => {
+            const cr = (meta.courses || {})[r.course_id], tc = (meta.teachers || {})[r.teacher_id];
+            const started = r.start_date && r.start_date < new Date().toISOString().slice(0, 10);
+            const mismatch = cr && tc && cr !== tc;
+            const shown = r.status === 'active' && r.open_for_enrollment && !mismatch && (r.late_join || !started);
+            return <>
+              <p className="muted" style={{ margin: 0 }}>Starts {r.start_date || '—'} · {r.status}{started ? ' · already started' : ''} · <b>{shown ? 'Offered on the website' : 'Not offered on the website'}</b></p>
+              {mismatch && <p style={{ margin: 0, color: '#b42318' }}>The teacher is {tc} but the course is for {cr} teachers, so this class is hidden. Change the teacher type or the course.</p>}
+            </>;
+          })()}
           <Check label="Open for enrollment on website" value={r.open_for_enrollment} onChange={(v) => set(r.id, 'open_for_enrollment', v)} />
+          <Check label="Accept late joiners (class already started, still offered on the website)" value={r.late_join} onChange={(v) => set(r.id, 'late_join', v)} />
           <Field label="Seats (empty = unlimited)" type="number" value={r.capacity} onChange={(v) => set(r.id, 'capacity', v === '' ? '' : Number(v))} />
-          <button disabled={busy} onClick={() => save(r, ['open_for_enrollment', 'capacity'])}>Save</button></>}
+          <button disabled={busy} onClick={() => save(r, ['open_for_enrollment', 'late_join', 'capacity'])}>Save</button></>}
         {tab === 'Books' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
           <Field label="Title (English)" value={r.title_en} onChange={(v) => set(r.id, 'title_en', v)} />

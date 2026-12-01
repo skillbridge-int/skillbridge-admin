@@ -71,7 +71,7 @@ function Inner() {
               <td>{new Date(o.created_at).toLocaleDateString('en-GB')}</td>
               <td>{o.customer_name}<br /><small className="muted">{o.phone}</small></td>
               <td>{o.order_items.map((i) => i.title).join(', ')}</td>
-              <td>{money(o.total)}</td><td>{METHOD[o.payment_method]}</td>
+              <td>{money(o.total)} {o.currency && o.currency !== 'LYD' ? o.currency : ''}</td><td>{METHOD[o.payment_method]}</td>
               <td>{LABEL[o.status]}{o.receipt_path ? ' 🧾' : ''}</td>
               <td><button className="small" onClick={() => show(o)}>Open</button></td>
             </tr>))}</tbody>
@@ -80,8 +80,8 @@ function Inner() {
         <div className="card">
           <h3 style={{ marginTop: 0 }}>{cur.customer_name} · {LABEL[cur.status]}</h3>
           <p className="muted">Phone {cur.phone}{cur.email ? ` · ${cur.email}` : ''}{cur.student_name ? ` · Student: ${cur.student_name}` : ''}{cur.city ? ` · ${cur.city}, ${cur.address}` : ''}{cur.notes ? ` · Note: ${cur.notes}` : ''}</p>
-          <ul>{cur.order_items.map((i) => <li key={i.id}>{i.title} × {i.qty} · {money(i.unit_price)}{i.class_id ? ` · class ${i.class_id}` : ''}</li>)}</ul>
-          <p><b>Total {money(cur.total)}</b>{Number(cur.delivery_fee) ? ` (delivery ${money(cur.delivery_fee)})` : ''}</p>
+          <ul>{cur.order_items.map((i) => <li key={i.id}>{i.title} × {i.qty} · {money(i.unit_price)}{cur.currency && cur.currency !== 'LYD' ? ' ' + cur.currency : ''}{i.class_id ? ` · class ${i.class_id}` : ''}</li>)}</ul>
+          <p><b>Total {money(cur.total)}{cur.currency && cur.currency !== 'LYD' ? ' ' + cur.currency : ''}</b>{Number(cur.delivery_fee) ? ` (delivery ${money(cur.delivery_fee)})` : ''}</p>
           {receipt ? (receipt.pdf ? <a href={receipt.url} target="_blank" rel="noreferrer">Open receipt (PDF)</a> : <a href={receipt.url} target="_blank" rel="noreferrer"><img src={receipt.url} alt="Receipt" style={{ maxWidth: 320, borderRadius: 8, border: '1px solid #d6dfeb' }} /></a>) : <p className="muted">No receipt uploaded.</p>}
           {cur.admin_note && <p className="muted">Note sent: {cur.admin_note}</p>}
           {isAdmin && pending && (
