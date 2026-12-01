@@ -53,7 +53,7 @@ function Inner() {
   useEffect(() => { load(); }, [load]);
 
   const kids = useMemo(() => { const m = new Map(); rows.forEach((r) => m.set(r.student_id, r.student_name)); return [...m].map(([id, name]) => ({ id, name })); }, [rows]);
-  const classLabel = (r) => r.class_name + (r.level ? ' · ' + r.level : '');
+  const classLabel = (r) => r.class_name + (r.level && !String(r.class_name).includes(r.level) ? ' · ' + r.level : '');
   const shownRows = rows.filter((r) => !who || r.student_id === who);
   const myClassIds = new Set(shownRows.map((r) => r.class_id));
   const labelOf = Object.fromEntries(rows.map((r) => [r.class_id, classLabel(r)]));

@@ -29,7 +29,7 @@ function Inner() {
     ]);
     setStudents(s.data || []); setClasses(c.data || []);
     const lvl = Object.fromEntries((crs.data || []).map((x) => [x.id, x.level]));
-    const cname = Object.fromEntries((c.data || []).map((x) => [x.id, x.name + (lvl[x.course_id] ? ' · ' + lvl[x.course_id] : '')]));
+    const cname = Object.fromEntries((c.data || []).map((x) => [x.id, x.name + (lvl[x.course_id] && !String(x.name).includes(lvl[x.course_id]) ? ' · ' + lvl[x.course_id] : '')]));
     const key = (x) => x.student_id + '|' + x.class_id;
     const finM = Object.fromEntries((fin.data || []).map((x) => [key(x), x]));
     const attM = Object.fromEntries((att.data || []).map((x) => [key(x), x]));

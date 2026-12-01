@@ -54,8 +54,35 @@ function Inner() {
     : f.date > today() ? 'The lesson date cannot be in the future.'
     : total && Number(f.no) > total ? `This course has only ${total} sessions.` : null;
 
+  // soft warnings: the teacher can still save, but must confirm
+  const soft = useMemo(() => {
+    const w = [];
+    if (!cid || warn || !f.no) return w;
+    const n = Number(f.no);
+    const held = existing.filter((x) => x.status === 'held');
+    if (f.status === 'held') {
+      const maxHeld = held.reduce((m, x) => Math.max(m, x.session_no), 0);
+      if (n > maxHeld + 1) w.push(`Session${n - maxHeld - 1 > 1 ? 's' : ''} ${n - maxHeld - 1 > 1 ? `${maxHeld + 1} to ${n - 1} are` : `${maxHeld + 1} is`} not logged yet. Did you mean session ${maxHeld + 1}?`);
+      const clash = held.find((x) => x.session_date === f.date);
+      if (clash) w.push(`Session ${clash.session_no} of this class is already logged on ${f.date}. Is this a second lesson on the same day?`);
+      const early = held.find((x) => x.session_no > n && x.session_date < f.date);
+      const late = held.find((x) => x.session_no < n && x.session_date > f.date);
+      if (early || late) w.push(`The date does not fit the order: session ${(early || late).session_no} is dated ${(early || late).session_date}. Check the date and the number.`);
+      const std = courses[cls?.course_id]?.session_minutes;
+      const d = Number(f.duration) || 0;
+      if (std && d && d !== std) w.push(`The course lesson length is ${std} minutes but you entered ${d}. Is that right?`);
+      if (d > 180) w.push(`${d} minutes is very long. Please check the duration.`);
+      if (roster.length > 0 && roster.every((r) => (att[r.student_id] || 'present') !== 'present')) w.push('Nobody is marked present. If the lesson was not held, change the status instead.');
+    }
+    const days = Math.round((new Date(today()) - new Date(f.date)) / 86400000);
+    if (days > 14) w.push(`This lesson is ${days} days ago. If that is correct, save it, otherwise fix the date.`);
+    return w;
+  }, [cid, warn, f, existing, courses, cls, roster, att]);
+
   const submit = async (e) => {
-    e.preventDefault(); setMsg(null); setBusy(true);
+    e.preventDefault(); setMsg(null);
+    if (soft.length && !confirm('Please check before saving:\n\n' + soft.map((x) => '• ' + x).join('\n') + '\n\nSave anyway?')) return;
+    setBusy(true);
     const { error } = await supabase.rpc('log_session', {
       p_class: cid, p_no: Number(f.no), p_date: f.date, p_duration: Number(f.duration) || 0, p_status: f.status, p_kind: f.kind,
       p_topic: f.topic, p_homework: f.homework, p_notes: f.notes,
@@ -91,6 +118,7 @@ function Inner() {
                 <option value="regular">Regular class</option><option value="makeup">Make-up class</option></select></label>
           </div>
           {warn && <div className="msg err" style={{ marginTop: 14, marginBottom: 0 }}>{warn}</div>}
+          {soft.map((w) => <div key={w} className="msg" style={{ marginTop: 10, marginBottom: 0, background: '#fff6e0', color: '#8a5a00', border: '1px solid #f0d28a' }}>⚠ {w}</div>)}
         </div>
 
         {f.status === 'held' && cid && (

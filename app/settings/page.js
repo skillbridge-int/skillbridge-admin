@@ -116,7 +116,7 @@ function Inner() {
               { key: 'teacher_share_pct', label: 'Share override %', type: 'number', placeholder: 'default' },
               { key: 'start_date', label: 'Start', type: 'date' }, { key: 'status', label: 'Status', type: 'select', options: STATUS }]} />
           </div>
-          <form className="card" onSubmit={(e) => { e.preventDefault(); const c = courses.find((x) => x.id === ncl.course_id); insert('classes', { id: ncl.id.trim().toUpperCase(), name: c?.name, course_id: ncl.course_id, teacher_id: ncl.teacher_id, start_date: ncl.start_date || null, teacher_share_pct: ncl.share === '' ? null : Number(ncl.share) }, () => setNcl({ id: '', course_id: '', teacher_id: '', start_date: '', share: '' })); }}>
+          <form className="card" onSubmit={(e) => { e.preventDefault(); const c = courses.find((x) => x.id === ncl.course_id); insert('classes', { id: ncl.id.trim().toUpperCase(), name: (c?.name || '').replace(/(Group|One-to-One)/, (m) => `${m} ${parseInt((ncl.id.match(/(\d+)\s*$/) || [])[1], 10) || ''}`.trim()), course_id: ncl.course_id, teacher_id: ncl.teacher_id, start_date: ncl.start_date || null, teacher_share_pct: ncl.share === '' ? null : Number(ncl.share) }, () => setNcl({ id: '', course_id: '', teacher_id: '', start_date: '', share: '' })); }}>
             <h2>Add a class</h2>
             <div className="fields">
               <label>Class ID (e.g. SBI-ENG-AD-G03)<input required value={ncl.id} onChange={(e) => setNcl({ ...ncl, id: e.target.value })} /></label>
