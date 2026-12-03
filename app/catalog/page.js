@@ -4,7 +4,7 @@ import Shell, { Msg } from '../../components/Shell';
 import { supabase, nextId } from '../../lib/supabase';
 
 const ROLES = ['admin'];
-const TABS = ['Courses', 'Teachers', 'Management team', 'Classes', 'Books', 'Site settings'];
+const TABS = ['Courses', 'Teachers', 'Team', 'Classes', 'Books', 'Site settings'];
 const SETTING_LABELS = {
   tagline: 'Tagline', about_en: 'About (English)', about_ar: 'About (Arabic)', contact_phone: 'Phone', whatsapp: 'WhatsApp number (with country code)', contact_email: 'Email',
   address_en: 'Address (English)', address_ar: 'Address (Arabic)', bank_name: 'Bank name', bank_account_name: 'Bank account name', bank_account_number: 'Bank account / IBAN',
@@ -36,7 +36,7 @@ function Inner() {
   const [busy, setBusy] = useState(false);
   const [meta, setMeta] = useState({});
 
-  const table = { Courses: 'courses', Teachers: 'teachers', 'Management team': 'team_members', Classes: 'classes', Books: 'books' }[tab];
+  const table = { Courses: 'courses', Teachers: 'teachers', 'Team': 'team_members', Classes: 'classes', Books: 'books' }[tab];
   const load = useCallback(async () => {
     if (tab === 'Site settings') {
       const { data } = await supabase.from('site_settings').select('key,value'); const m = {}; (data || []).forEach((r) => { m[r.key] = r.value; }); setDraft(m); return;
@@ -134,7 +134,7 @@ function Inner() {
           <label style={{ display: 'grid', gap: 4 }}>Teacher type
             <select value={r.teacher_type || 'local'} onChange={(e) => set(r.id, 'teacher_type', e.target.value)}><option value="local">Local</option><option value="foreign">Foreign</option></select></label>
           <button disabled={busy} onClick={() => save(r, ['published', 'teacher_type', 'name_ar', 'specialty_ar', 'bio_en', 'bio_ar', 'photo_path'])}>Save</button></>}
-        {tab === 'Management team' && <>
+        {tab === 'Team' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
           <Field label="Name (English)" value={r.name} onChange={(v) => set(r.id, 'name', v)} />
           <Field label="Name (Arabic)" value={r.name_ar} onChange={(v) => set(r.id, 'name_ar', v)} />
@@ -180,7 +180,7 @@ function Inner() {
   return (
     <>
       <Msg msg={msg} />
-      <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{TABS.map((t) => <button key={t} className={t === tab ? '' : 'ghost'} onClick={() => setTab(t)}>{t}</button>)}{tab === 'Books' && <button className="small" onClick={addBook}>+ Add book</button>}{tab === 'Management team' && <button className="small" onClick={addMember}>+ Add member</button>}</div>
+      <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{TABS.map((t) => <button key={t} className={t === tab ? '' : 'ghost'} onClick={() => setTab(t)}>{t}</button>)}{tab === 'Books' && <button className="small" onClick={addBook}>+ Add book</button>}{tab === 'Team' && <button className="small" onClick={addMember}>+ Add member</button>}</div>
       {body()}
     </>
   );
