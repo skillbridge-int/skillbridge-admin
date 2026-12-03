@@ -4,7 +4,7 @@ import Shell, { Msg } from '../../components/Shell';
 import { supabase, nextId } from '../../lib/supabase';
 
 const ROLES = ['admin'];
-const TABS = ['Courses', 'Teachers', 'Classes', 'Books', 'Site settings'];
+const TABS = ['Courses', 'Teachers', 'Management team', 'Classes', 'Books', 'Site settings'];
 const SETTING_LABELS = {
   tagline: 'Tagline', about_en: 'About (English)', about_ar: 'About (Arabic)', contact_phone: 'Phone', whatsapp: 'WhatsApp number (with country code)', contact_email: 'Email',
   address_en: 'Address (English)', address_ar: 'Address (Arabic)', bank_name: 'Bank name', bank_account_name: 'Bank account name', bank_account_number: 'Bank account / IBAN',
@@ -36,7 +36,7 @@ function Inner() {
   const [busy, setBusy] = useState(false);
   const [meta, setMeta] = useState({});
 
-  const table = { Courses: 'courses', Teachers: 'teachers', Classes: 'classes', Books: 'books' }[tab];
+  const table = { Courses: 'courses', Teachers: 'teachers', 'Management team': 'team_members', Classes: 'classes', Books: 'books' }[tab];
   const load = useCallback(async () => {
     if (tab === 'Site settings') {
       const { data } = await supabase.from('site_settings').select('key,value'); const m = {}; (data || []).forEach((r) => { m[r.key] = r.value; }); setDraft(m); return;
@@ -83,6 +83,19 @@ function Inner() {
     load();
   };
 
+  const addMember = async () => {
+    const id = nextId('TM', rows.map((r) => r.id));
+    const { error } = await supabase.from('team_members').insert({ id, name: 'New member', sort: rows.length + 1, published: false });
+    if (error) return setMsg({ type: 'err', text: error.message });
+    load();
+  };
+  const delMember = async (r) => {
+    if (!confirm(`Delete "${r.name}"?`)) return;
+    const { error } = await supabase.from('team_members').delete().eq('id', r.id);
+    if (error) return setMsg({ type: 'err', text: error.message });
+    load();
+  };
+
   const body = () => {
     if (tab === 'Site settings') return (
       <div className="card" style={{ display: 'grid', gap: 12, maxWidth: 560 }}>
@@ -121,6 +134,17 @@ function Inner() {
           <label style={{ display: 'grid', gap: 4 }}>Teacher type
             <select value={r.teacher_type || 'local'} onChange={(e) => set(r.id, 'teacher_type', e.target.value)}><option value="local">Local</option><option value="foreign">Foreign</option></select></label>
           <button disabled={busy} onClick={() => save(r, ['published', 'teacher_type', 'name_ar', 'specialty_ar', 'bio_en', 'bio_ar', 'photo_path'])}>Save</button></>}
+        {tab === 'Management team' && <>
+          <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
+          <Field label="Name (English)" value={r.name} onChange={(v) => set(r.id, 'name', v)} />
+          <Field label="Name (Arabic)" value={r.name_ar} onChange={(v) => set(r.id, 'name_ar', v)} />
+          <Field label="Role (English), e.g. Founder and CEO" value={r.role_en} onChange={(v) => set(r.id, 'role_en', v)} />
+          <Field label="Role (Arabic)" value={r.role_ar} onChange={(v) => set(r.id, 'role_ar', v)} />
+          <Field label="Short bio (English)" value={r.bio_en} onChange={(v) => set(r.id, 'bio_en', v)} area />
+          <Field label="Short bio (Arabic)" value={r.bio_ar} onChange={(v) => set(r.id, 'bio_ar', v)} area />
+          <Field label="Order on the page (1 = first)" type="number" value={r.sort} onChange={(v) => set(r.id, 'sort', v === '' ? 0 : Number(v))} />
+          <label>Photo (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'photo_path', 'site-media', 5242880, e.target.files[0])} /></label>
+          <div style={{ display: 'flex', gap: 8 }}><button disabled={busy} onClick={() => save(r, ['published', 'name', 'name_ar', 'role_en', 'role_ar', 'bio_en', 'bio_ar', 'sort', 'photo_path'])}>Save</button><button className="danger" onClick={() => delMember(r)}>Delete</button></div></>}
         {tab === 'Classes' && <>
           {(() => {
             const cr = (meta.courses || {})[r.course_id], tc = (meta.teachers || {})[r.teacher_id];
@@ -156,7 +180,7 @@ function Inner() {
   return (
     <>
       <Msg msg={msg} />
-      <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{TABS.map((t) => <button key={t} className={t === tab ? '' : 'ghost'} onClick={() => setTab(t)}>{t}</button>)}{tab === 'Books' && <button className="small" onClick={addBook}>+ Add book</button>}</div>
+      <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{TABS.map((t) => <button key={t} className={t === tab ? '' : 'ghost'} onClick={() => setTab(t)}>{t}</button>)}{tab === 'Books' && <button className="small" onClick={addBook}>+ Add book</button>}{tab === 'Management team' && <button className="small" onClick={addMember}>+ Add member</button>}</div>
       {body()}
     </>
   );
