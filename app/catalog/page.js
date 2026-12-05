@@ -142,9 +142,10 @@ function Inner() {
           <Field label="Role (Arabic)" value={r.role_ar} onChange={(v) => set(r.id, 'role_ar', v)} />
           <Field label="Short bio (English)" value={r.bio_en} onChange={(v) => set(r.id, 'bio_en', v)} area />
           <Field label="Short bio (Arabic)" value={r.bio_ar} onChange={(v) => set(r.id, 'bio_ar', v)} area />
-          <Field label="Order on the page (1 = first)" type="number" value={r.sort} onChange={(v) => set(r.id, 'sort', v === '' ? 0 : Number(v))} />
+          <Field label="Level on the chart (1 = top, 2 = next level, 3 = ...)" type="number" value={r.level ?? 1} onChange={(v) => set(r.id, 'level', v === '' ? 1 : Math.max(1, Number(v)))} />
+          <Field label="Order within the level (1 = first)" type="number" value={r.sort} onChange={(v) => set(r.id, 'sort', v === '' ? 0 : Number(v))} />
           <label>Photo (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'photo_path', 'site-media', 5242880, e.target.files[0])} /></label>
-          <div style={{ display: 'flex', gap: 8 }}><button disabled={busy} onClick={() => save(r, ['published', 'name', 'name_ar', 'role_en', 'role_ar', 'bio_en', 'bio_ar', 'sort', 'photo_path'])}>Save</button><button className="danger" onClick={() => delMember(r)}>Delete</button></div></>}
+          <div style={{ display: 'flex', gap: 8 }}><button disabled={busy} onClick={() => save(r, ['published', 'name', 'name_ar', 'role_en', 'role_ar', 'bio_en', 'bio_ar', 'level', 'sort', 'photo_path'])}>Save</button><button className="danger" onClick={() => delMember(r)}>Delete</button></div></>}
         {tab === 'Classes' && <>
           {(() => {
             const cr = (meta.courses || {})[r.course_id], tc = (meta.teachers || {})[r.teacher_id];
