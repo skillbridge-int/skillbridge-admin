@@ -75,6 +75,14 @@ function Inner() {
     if (error) return setMsg({ type: 'err', text: error.message });
     setMsg({ type: 'ok', text: approve ? `Certificate ${data} approved for ${r.name}. The student can now see it in the portal.` : 'Marked as not approved.' }); load();
   };
+  const changeCertDate = async (r) => {
+    const v = prompt(`Certificate ${r.cert.certificate_no} of ${r.name}.\nNew issue date (YYYY-MM-DD):`, r.cert.issued_on);
+    if (!v || v === r.cert.issued_on) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return setMsg({ type: 'err', text: 'Write the date like 2026-08-09.' });
+    const { error } = await supabase.rpc('admin_set_certificate_date', { p_student: r.id, p_class: r.class_id, p_date: v.trim() });
+    if (error) return setMsg({ type: 'err', text: error.message });
+    setMsg({ type: 'ok', text: 'Certificate date updated. The portal and the printed certificate now use the new date.' }); load();
+  };
   const revokeCert = async (r) => {
     const note = prompt(`Cancel certificate ${r.cert.certificate_no} of ${r.name}? Write the reason (it will show as cancelled when anyone checks it):`);
     if (!note || !note.trim()) return;
@@ -163,7 +171,7 @@ function Inner() {
               <td>{r.enr && (() => {
                 const c = r.cert;
                 if (!c) return <span className="muted">Waiting for the teacher</span>;
-                if (c.status === 'issued') return <><span className="pill completed">Issued</span><div className="muted" style={{ fontSize: 11 }}>{c.certificate_no} · {c.issued_on}</div><div style={{ display: 'flex', gap: 6, marginTop: 4 }}><a href={`${BASE}/certificate/?s=${r.id}&c=${r.class_id}`} target="_blank" rel="noopener noreferrer"><button className="small" type="button">Print certificate</button></a>{role === 'admin' && <button className="small ghost" onClick={() => revokeCert(r)}>Cancel</button>}</div></>;
+                if (c.status === 'issued') return <><span className="pill completed">Issued</span><div className="muted" style={{ fontSize: 11 }}>{c.certificate_no} · {c.issued_on}</div><div style={{ display: 'flex', gap: 6, marginTop: 4 }}><a href={`${BASE}/certificate/?s=${r.id}&c=${r.class_id}`} target="_blank" rel="noopener noreferrer"><button className="small" type="button">Print certificate</button></a>{role === 'admin' && <><button className="small ghost" onClick={() => changeCertDate(r)}>Change date</button><button className="small ghost" onClick={() => revokeCert(r)}>Cancel</button></>}</div></>;
                 if (c.status === 'revoked') return <><span className="pill unpaid">Cancelled</span><div className="muted" style={{ fontSize: 11 }}>{c.certificate_no}</div></>;
                 if (c.status === 'declined') return <><span className="pill unpaid">Not approved</span><div className="muted" style={{ fontSize: 11 }}>by {c.declined_by}{(c.declined_by === 'admin' ? c.admin_note : c.teacher_note) ? `: ${c.declined_by === 'admin' ? c.admin_note : c.teacher_note}` : ''}</div></>;
                 return <><span className="pill active">Teacher approved</span>{c.teacher_note && <div className="muted" style={{ fontSize: 11 }}>“{c.teacher_note}”</div>}{role === 'admin' ? <div style={{ display: 'flex', gap: 6, marginTop: 4 }}><button className="small" onClick={() => decideCert(r, true)}>Approve</button><button className="small ghost" onClick={() => decideCert(r, false)}>Decline</button></div> : <div className="muted" style={{ fontSize: 11 }}>Waiting for the admin</div>}</>;
