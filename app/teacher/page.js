@@ -19,6 +19,7 @@ function Inner() {
   const [certOpen, setCertOpen] = useState(null);
   const [certRows, setCertRows] = useState([]);
   const [certMsg, setCertMsg] = useState(null);
+  const [waiting, setWaiting] = useState([]);
   const openCerts = async (cid) => {
     if (certOpen === cid) return setCertOpen(null);
     setCertMsg(null); setCertOpen(cid);
@@ -51,6 +52,11 @@ function Inner() {
       const r = {};
       await Promise.all((c.data || []).filter((x) => x.status === 'active').map(async (x) => { const rr = await supabase.rpc('roster_of', { cid: x.id }); r[x.id] = rr.data || []; }));
       setRosters(r);
+      const [sb, tk] = await Promise.all([supabase.from('task_submissions').select('task_id,student_id,submitted_at,status').eq('status', 'submitted').order('submitted_at'), supabase.from('tasks').select('id,title,class_id')]);
+      const tmap = Object.fromEntries((tk.data || []).map((x) => [x.id, x]));
+      const names = {}; await Promise.all(Object.keys(tmap).map((id) => tmap[id].class_id).filter((v, i, a) => a.indexOf(v) === i).map(async (cid) => { if (!r[cid]) { const rr = await supabase.rpc('roster_of', { cid }); r[cid] = rr.data || []; } (r[cid] || []).forEach((x) => { names[x.student_id] = x.name; }); }));
+      Object.values(r).flat().forEach((x) => { names[x.student_id] = x.name; });
+      setWaiting((sb.data || []).map((x) => ({ ...x, title: tmap[x.task_id]?.title, class_id: tmap[x.task_id]?.class_id, name: names[x.student_id] || x.student_id })));
     })();
   }, []);
 
@@ -66,6 +72,14 @@ function Inner() {
         <Kpi icon="sessions" label="Sessions held this month" value={heldThisMonth} />
         <Kpi icon="payments" label="Earned this month (LYD)" value={money(earnedThisMonth)} tone="ok" />
         <Kpi icon="payments" label="Balance to be paid to you (LYD)" value={money(bal?.balance || 0)} hint={bal ? `Earned ${money(bal.total_due)} · Paid ${money(bal.total_paid)}` : ''} />
+      </div>
+      <div className="card" style={{ marginBottom: 16, border: waiting.length ? '2px solid var(--blue2)' : undefined }}>
+        <h2>Work waiting for your correction {waiting.length > 0 && <span className="pill active">{waiting.length}</span>}</h2>
+        {waiting.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nothing waiting. When a student submits work for a task, it appears here.</p> :
+          <div className="scroll"><table>
+            <thead><tr><th>Student</th><th>Task</th><th>Class</th><th>Sent</th><th /></tr></thead>
+            <tbody>{waiting.map((w) => <tr key={w.task_id + w.student_id}><td><b>{w.name}</b></td><td>{w.title}</td><td>{L(w.class_id)}</td><td>{new Date(w.submitted_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td><Link href={`/posts/?task=${w.task_id}`}><button className="small">Correct</button></Link></td></tr>)}</tbody>
+          </table></div>}
       </div>
       <p><Link href="/log/"><button>+ Log a session</button></Link></p>
       <div className="two">

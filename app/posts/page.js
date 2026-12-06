@@ -3,11 +3,43 @@ import { useEffect, useState, useCallback } from 'react';
 import Shell, { Msg, useAuth } from '../../components/Shell';
 import { supabase } from '../../lib/supabase';
 import { useClassLabels } from '../../lib/labels';
-import { fmtDate, fmtTime, isOverdue, openFile, uploadTaskFile } from '../../lib/posts';
+import { fmtDate, fmtTime, isOverdue, openFile, uploadTaskFile, SUB_STATUS, openSubmissionFile } from '../../lib/posts';
 
 const ROLES = ['admin', 'coordinator', 'teacher'];
 
-function StudentThread({ task, student, comments, isDone, onChange }) {
+function Review({ task, student, sub, onChange }) {
+  const [grade, setGrade] = useState(sub.grade || '');
+  const [fb, setFb] = useState(sub.feedback || '');
+  const [busy, setBusy] = useState(false);
+  const st = SUB_STATUS[sub.status];
+  const decide = async (status) => {
+    setBusy(true);
+    const { error } = await supabase.rpc('review_task_work', { p_task: task.id, p_student: student.student_id, p_status: status, p_grade: grade, p_feedback: fb });
+    setBusy(false);
+    if (error) return alert(error.message);
+    onChange();
+  };
+  return (
+    <div style={{ margin: '8px 0', padding: 10, border: '2px solid var(--blue2)', borderRadius: 10, background: 'rgba(30,149,233,.06)' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <b>Submitted work</b><span className={`pill ${st.cls}`}>{st.label}</span><small className="muted">{fmtTime(sub.submitted_at)}</small>
+      </div>
+      {sub.body && <div style={{ whiteSpace: 'pre-wrap', margin: '6px 0' }}>{sub.body}</div>}
+      {sub.file_path && <p style={{ margin: '6px 0' }}><button type="button" className="small" onClick={() => openSubmissionFile(sub.file_path)}>Open {sub.file_name || 'file'}</button></p>}
+      <div className="fields">
+        <label>Mark / result (optional)<input value={grade} onChange={(e) => setGrade(e.target.value)} placeholder="e.g. 8/10, Excellent, B+" maxLength={40} /></label>
+      </div>
+      <label style={{ marginTop: 8 }}>Correction / feedback for the student<textarea rows={3} value={fb} onChange={(e) => setFb(e.target.value)} placeholder="What was good, what to correct…" maxLength={4000} /></label>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+        <button className="small" disabled={busy} onClick={() => decide('reviewed')}>{sub.status === 'reviewed' ? 'Update correction' : 'Send correction'}</button>
+        <button className="small ghost" disabled={busy} onClick={() => decide('revise')}>Ask to revise and resend</button>
+      </div>
+      {sub.status !== 'submitted' && sub.reviewed_at && <small className="muted">Last answered {fmtTime(sub.reviewed_at)}{sub.reviewed_by_name ? ` by ${sub.reviewed_by_name}` : ''}</small>}
+    </div>
+  );
+}
+
+function StudentThread({ task, student, comments, isDone, sub, onChange }) {
   const [text, setText] = useState('');
   const mine = comments.filter((c) => c.task_id === task.id && c.student_id === student.student_id);
   const send = async (e) => {
@@ -19,8 +51,9 @@ function StudentThread({ task, student, comments, isDone, onChange }) {
   return (
     <div style={{ padding: '10px 0', borderTop: '1px solid var(--line)' }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <b>{student.name}</b><span className={`pill ${isDone ? 'paid' : 'unpaid'}`}>{isDone ? 'done' : 'not done'}</span>
+        <b>{student.name}</b><span className={`pill ${isDone ? 'paid' : 'unpaid'}`}>{isDone ? 'done' : 'not done'}</span>{sub && sub.status === 'submitted' && <span className="pill active">New work to correct</span>}
       </div>
+      {sub && <Review key={sub.task_id + sub.submitted_at + sub.status} task={task} student={student} sub={sub} onChange={onChange} />}
       <div className="thread">
         {mine.map((c) => <div key={c.id} className="cmt"><b>{c.author_name}</b> <small className="muted">{fmtTime(c.created_at)}</small><div>{c.body}</div></div>)}
         <form onSubmit={send} style={{ display: 'flex', gap: 8 }}>
@@ -42,6 +75,7 @@ function Inner() {
   const [news, setNews] = useState([]);
   const [done, setDone] = useState([]);
   const [comments, setComments] = useState([]);
+  const [subs, setSubs] = useState([]);
   const [rosters, setRosters] = useState({});
   const [openT, setOpenT] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -51,13 +85,15 @@ function Inner() {
   const err = (e) => setMsg({ type: 'err', text: e.message || String(e) });
 
   const load = useCallback(async () => {
-    const [c, tk, an, dn, cm] = await Promise.all([
+    const [c, tk, an, dn, cm, sb] = await Promise.all([
       supabase.from('classes').select('id,status').eq('status', 'active').order('id'),
       supabase.from('tasks').select('*').order('created_at', { ascending: false }),
       supabase.from('announcements').select('*').order('created_at', { ascending: false }),
       supabase.from('task_done').select('*'),
       supabase.from('task_comments').select('*').order('created_at'),
+      supabase.from('task_submissions').select('*'),
     ]);
+    setSubs(sb.data || []);
     const cl = c.data || [];
     setClasses(cl); setTasks(tk.data || []); setNews(an.data || []); setDone(dn.data || []); setComments(cm.data || []);
     const r = {};
@@ -65,6 +101,7 @@ function Inner() {
     setRosters(r);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get('task'); if (q) setOpenT(Number(q)); }, []);
   useEffect(() => { if (classes.length === 1) setCid(classes[0].id); }, [classes]);
 
   const addTask = async (e) => {
@@ -126,6 +163,7 @@ function Inner() {
             const ros = rosters[x.class_id] || [];
             const nDone = ros.filter((r) => done.some((d) => d.task_id === x.id && d.student_id === r.student_id)).length;
             const nMsg = comments.filter((c) => c.task_id === x.id).length;
+            const nSub = subs.filter((q) => q.task_id === x.id).length, nWait = subs.filter((q) => q.task_id === x.id && q.status === 'submitted').length;
             return (
               <div className="card" key={x.id}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
@@ -138,10 +176,11 @@ function Inner() {
                   {x.link_url && <a href={x.link_url} target="_blank" rel="noopener noreferrer"><button type="button" className="ghost small">Open link</button></a>}
                   {x.file_path && <button type="button" className="ghost small" onClick={() => openFile(x.file_path)}>{x.file_name || 'File'}</button>}
                   <span className="chip">{nDone}/{ros.length} done</span>
+                  <span className="chip">{nSub} submitted</span>{nWait > 0 && <span className="pill active">{nWait} waiting for correction</span>}
                   <button type="button" className="ghost small" onClick={() => setOpenT(openT === x.id ? null : x.id)}>{openT === x.id ? 'Hide' : 'Students & replies'}{nMsg ? ` (${nMsg})` : ''}</button>
                   <button type="button" className="small danger" onClick={() => delTask(x)}>Delete</button>
                 </div>
-                {openT === x.id && ros.map((r) => <StudentThread key={r.student_id} task={x} student={r} comments={comments} isDone={done.some((d) => d.task_id === x.id && d.student_id === r.student_id)} onChange={load} />)}
+                {openT === x.id && ros.map((r) => <StudentThread key={r.student_id} task={x} student={r} sub={subs.find((q) => q.task_id === x.id && q.student_id === r.student_id)} comments={comments} isDone={done.some((d) => d.task_id === x.id && d.student_id === r.student_id)} onChange={load} />)}
                 {openT === x.id && ros.length === 0 && <p className="muted">No active students in this class.</p>}
               </div>
             );

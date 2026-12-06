@@ -2,7 +2,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Shell, { Msg, Kpi } from '../../components/Shell';
 import { supabase } from '../../lib/supabase';
-import { fmtDate, fmtTime, isOverdue, openFile } from '../../lib/posts';
+import { fmtDate, fmtTime, isOverdue, openFile, SUB_STATUS, openSubmissionFile, uploadSubmissionFile } from '../../lib/posts';
 
 const ROLES = ['parent'];
 
@@ -29,6 +29,50 @@ function Thread({ task, child, comments, onSent }) {
   );
 }
 
+function Submit({ task, child, sub, onSent }) {
+  const [text, setText] = useState(sub?.body || '');
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [open, setOpen] = useState(!sub);
+  const st = sub && SUB_STATUS[sub.status];
+  const send = async (e) => {
+    e.preventDefault(); setErr(''); setBusy(true);
+    try {
+      const up = file ? await uploadSubmissionFile(task.class_id, child.student_id, file) : { file_path: sub?.file_path || null, file_name: sub?.file_name || null };
+      const { error } = await supabase.rpc('submit_task_work', { p_task: task.id, p_student: child.student_id, p_body: text, p_file_path: up.file_path, p_file_name: up.file_name });
+      if (error) throw error;
+      setFile(null); setOpen(false); onSent();
+    } catch (x) { setErr(x.message || String(x)); }
+    setBusy(false);
+  };
+  return (
+    <div style={{ marginTop: 10, padding: 10, border: '1.5px solid var(--line)', borderRadius: 10 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <b>My work</b>{st && <span className={`pill ${st.cls}`}>{st.label}</span>}
+        {sub && <small className="muted">sent {fmtTime(sub.submitted_at)}</small>}
+        {sub && !open && <button type="button" className="small ghost" onClick={() => setOpen(true)}>{sub.status === 'revise' ? 'Revise and send again' : 'Edit / send again'}</button>}
+      </div>
+      {sub && !open && <div style={{ marginTop: 6 }}>
+        {sub.body && <div style={{ whiteSpace: 'pre-wrap' }}>{sub.body}</div>}
+        {sub.file_path && <button type="button" className="ghost small" onClick={() => openSubmissionFile(sub.file_path)}>{sub.file_name || 'My file'}</button>}
+      </div>}
+      {sub && sub.status !== 'submitted' && (sub.feedback || sub.grade) && (
+        <div style={{ marginTop: 8, padding: 8, borderRadius: 8, background: sub.status === 'revise' ? 'var(--badbg)' : 'var(--okbg)' }}>
+          <b>Teacher{sub.reviewed_by_name ? ` ${sub.reviewed_by_name}` : ''}:</b>{sub.grade && <> <span className="chip">{sub.grade}</span></>}
+          {sub.feedback && <div style={{ whiteSpace: 'pre-wrap' }}>{sub.feedback}</div>}
+          <small className="muted">{fmtTime(sub.reviewed_at)}</small>
+        </div>)}
+      {open && <form onSubmit={send} style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write your answer here (optional if you attach a file)…" maxLength={8000} />
+        <label>Attach a file, photo or recording (up to 10 MB){sub?.file_name && !file ? ` · current: ${sub.file_name}` : ''}<input type="file" onChange={(e) => setFile(e.target.files[0] || null)} /></label>
+        {err && <div className="msg err">{err}</div>}
+        <div style={{ display: 'flex', gap: 8 }}><button disabled={busy || (!text.trim() && !file && !sub?.file_path)}>{busy ? 'Sending…' : sub ? 'Send again' : 'Submit my work'}</button>{sub && <button type="button" className="ghost" onClick={() => setOpen(false)}>Cancel</button>}</div>
+      </form>}
+    </div>
+  );
+}
+
 function Inner() {
   const [tab, setTab] = useState('classes');
   const [rows, setRows] = useState([]);
@@ -36,19 +80,22 @@ function Inner() {
   const [news, setNews] = useState([]);
   const [done, setDone] = useState([]);
   const [comments, setComments] = useState([]);
+  const [subs, setSubs] = useState([]);
   const [certs, setCerts] = useState([]);
   const [who, setWho] = useState('');     // student id filter
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
-    const [o, t, a, d, c, ce] = await Promise.all([
+    const [o, t, a, d, c, ce, sb] = await Promise.all([
       supabase.rpc('family_overview'),
       supabase.from('tasks').select('*').order('created_at', { ascending: false }),
       supabase.from('announcements').select('*').order('created_at', { ascending: false }),
       supabase.from('task_done').select('*'),
       supabase.from('task_comments').select('*').order('created_at'),
       supabase.from('certificates').select('student_id,class_id,status,certificate_no,issued_on'),
+      supabase.from('task_submissions').select('*'),
     ]);
+    setSubs(sb.data || []);
     setCerts(ce.data || []);
     setRows(o.data || []); setTasks(t.data || []); setNews(a.data || []); setDone(d.data || []); setComments(c.data || []);
     setLoaded(true);
@@ -127,6 +174,7 @@ function Inner() {
                       <input type="checkbox" style={{ width: 'auto' }} checked={isDone(t.id, r.student_id)} onChange={() => toggle(t.id, r.student_id)} />
                       <span>{kids.length > 1 ? `${r.student_name}: ` : ''}Mark as done</span>
                     </label>
+                    <Submit key={t.id + r.student_id + (subs.find((x) => x.task_id === t.id && x.student_id === r.student_id)?.submitted_at || '')} task={t} child={r} sub={subs.find((x) => x.task_id === t.id && x.student_id === r.student_id)} onSent={load} />
                     <Thread task={t} child={r} comments={comments} onSent={load} />
                   </div>
                 ))}
