@@ -11,7 +11,7 @@ const FOUNDER = { en: 'Abdulrahman Sharif', role_en: 'Founder and CEO', role_ar:
 const CSS = `
 .cert{width:297mm;height:210mm;background:#fbfbf9;font-family:'IBM Plex Sans',sans-serif;color:#10264d;position:relative;overflow:hidden;box-shadow:0 2px 18px rgba(0,0,0,.2)}
 .cert *{box-sizing:border-box;margin:0;padding:0}
-.cert .band{position:absolute;left:0;top:0;bottom:0;width:66mm;background:#0b2a5b;background-image:radial-gradient(rgba(255,255,255,.13) 1.1px,transparent 1.3px);background-size:5mm 5mm}
+.cert .band{position:absolute;left:0;top:0;bottom:0;width:66mm;background:#0d2d5b}
 .cert .band img.lg{position:absolute;left:3mm;top:10mm;width:60mm;height:60mm}
 .cert .qrbox{position:absolute;left:16mm;top:84mm;width:34mm;height:34mm;background:#fff;padding:2mm;border-radius:2mm}
 .cert .qrbox svg{width:100%;height:100%;display:block}
@@ -84,7 +84,7 @@ function Inner() {
       </div>
       <div className="certwrap"><div className="certzoom"><div className="cert">
         <div className="band">
-          <img className="lg" src={`${BASE}/logo.png`} alt="" />
+          <img className="lg" src={`${BASE}/logo-cert.png`} alt="" />
           <div className="qrbox" dangerouslySetInnerHTML={{ __html: qr }} />
           <div className="scan">Scan to verify<br />امسح للتحقق من الشهادة</div>
           <div className="refv">Certificate reference / رقم الشهادة<b>{ce.certificate_no}</b>Verification code / رمز التحقق<b style={{ fontSize: '11pt' }}>{ce.verify_code}</b></div>
