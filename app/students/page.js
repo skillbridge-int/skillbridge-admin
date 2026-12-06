@@ -2,11 +2,13 @@
 import { useEffect, useState, useCallback } from 'react';
 import Shell, { Msg, useAuth } from '../../components/Shell';
 import { supabase, money, nextId, today } from '../../lib/supabase';
+import { useClassLabels } from '../../lib/labels';
 
 const ROLES = ['admin', 'accountant', 'coordinator'];
 
 function Inner() {
   const { role } = useAuth();
+  const L = useClassLabels();
   const canEdit = role === 'admin' || role === 'coordinator';
   const showMoney = role === 'admin' || role === 'accountant';
   const [rows, setRows] = useState([]);
@@ -89,7 +91,7 @@ function Inner() {
               <label>Guardian<input value={f.guardian_name} onChange={(e) => setF({ ...f, guardian_name: e.target.value })} /></label>
               <label>Class (optional)
                 <select value={f.class_id} onChange={(e) => setF({ ...f, class_id: e.target.value })}>
-                  <option value="">—</option>{openClasses.map((c) => <option key={c.id} value={c.id}>{c.id}</option>)}
+                  <option value="">—</option>{openClasses.map((c) => <option key={c.id} value={c.id}>{L(c.id)}</option>)}
                 </select></label>
               {role === 'admin' && <label>Discount % (100 = free)<input type="number" min="0" max="100" value={f.discount} onChange={(e) => setF({ ...f, discount: e.target.value })} /></label>}
             </div>
@@ -104,7 +106,7 @@ function Inner() {
                 </select></label>
               <label>Class
                 <select required value={en.class_id} onChange={(e) => setEn({ ...en, class_id: e.target.value })}>
-                  <option value="">—</option>{openClasses.map((c) => <option key={c.id} value={c.id}>{c.id}</option>)}
+                  <option value="">—</option>{openClasses.map((c) => <option key={c.id} value={c.id}>{L(c.id)}</option>)}
                 </select></label>
               {role === 'admin' && <label>Discount % (100 = free)<input type="number" min="0" max="100" value={en.discount} onChange={(e) => setEn({ ...en, discount: e.target.value })} /></label>}
             </div>
