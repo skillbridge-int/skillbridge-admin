@@ -7,7 +7,9 @@ import { CERT_CSS as CSS, FONTS_URL } from '../../lib/certcss';
 
 const ROLES = ['admin', 'coordinator'];
 const VERIFY_BASE = 'https://skillbridge-int.github.io/skillbridge-site/verify.html';
-const FOUNDER = { en: 'Abdulrahman Sharif', role_en: 'Founder and CEO', role_ar: 'المؤسس والرئيس التنفيذي' };
+const FOUNDER = { en: 'Abdulrahman Sharif', role_en: 'Founder & CEO', role_ar: 'المؤسس' };
+const nameSize = (n) => { const l = (n || '').length; return l <= 22 ? 34.7 : l <= 28 ? 29 : l <= 36 ? 24 : 20; };
+const courseSize = (n) => { const l = (n || '').length; return l <= 36 ? 26 : l <= 46 ? 21 : 17; };
 
 function Inner() {
   const [data, setData] = useState(null);
@@ -35,32 +37,34 @@ function Inner() {
   if (!data) return <div className="card muted">Preparing the certificate…</div>;
   const { ce, student, course, teacher } = data;
   const hours = Math.round((course.total_sessions * course.session_minutes) / 6) / 10;
+  const courseTitle = `${course.name}${course.level ? ` · ${course.level}` : ''}`;
   const date = new Date(ce.issued_on + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   return (
     <>
       <style>{CSS}</style>
       <div className="noprint card" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <button onClick={() => window.print()}>Print / save as PDF</button>
-        <span className="muted">In the print window choose “Save as PDF” or your printer, paper A4, landscape, and turn on “Background graphics”.</span>
+        <span className="muted">In the print window choose “Save as PDF” or your printer, paper A4, portrait, and turn on “Background graphics”.</span>
       </div>
-      <div className="certwrap"><div className="certzoom"><div className="cert">
-        <div className="head"><img src={`${BASE}/logo-cert.png`} alt="" /></div>
-        <h1>Certificate of Completion</h1>
-        <div className="t2 ar">شهادة إتمام دورة</div>
-        <p className="mid">This is to certify that <span className="ar">تشهد شركة جسر المهارة للتدريب والاستشارات بأن</span></p>
-        <div className="name" dir="auto">{student.name}</div><div className="line" />
-        <p className="done">has successfully completed the course <span className="ar">قد أتمّ بنجاح دورة</span></p>
-        <div className="course">{course.name}{course.level ? ` · ${course.level}` : ''}</div>
-        {course.title_ar && <div className="coursear ar">{course.title_ar}</div>}
-        <div className="facts"><b>{course.total_sessions} sessions · {hours} hours</b> &nbsp;·&nbsp; Issued on <b>{date}</b></div>
-        <div className="sign">
-          <div className="s"><div className="ln"><b>{teacher.name}</b><i>Course teacher <span className="ar">· معلم الدورة</span></i></div></div>
-          <div className="seal"><div className="disc" /><div className="ring" /><div className="sb">SB</div></div>
-          <div className="s"><div className="ln"><b>{FOUNDER.en}</b><i>{FOUNDER.role_en} <span className="ar">· {FOUNDER.role_ar}</span></i></div></div>
-        </div>
+      <div className="certwrap"><div className="certzoom"><div className="cert"><div className="stage">
+        <img className="bg" src={`${BASE}/cert-bg.jpg`} alt="" />
+        <svg className="arc" viewBox="0 0 794 420"><path id="certarc" d="M97 418.6 A345 345 0 0 1 697 418.6" fill="none" /><text><textPath href="#certarc" startOffset="50%" textAnchor="middle">CERTIFICATE</textPath></text></svg>
+        <div className="t oc">OF COMPLETION</div>
+        <div className="t ar a1">شهادة إتمام دورة</div>
+        <div className="t it c1">this is to certify that</div>
+        <div className="t ar a2">يشهد مركز جسر المهارة للتدريب والاستشارات بأن</div>
+        <div className="t name" dir="auto" style={{ fontSize: nameSize(student.name) }}>{student.name}</div>
+        <div className="t it c2">has successfully completed the course</div>
+        <div className="t ar a3">قد أتمّ بنجاح دورة</div>
+        <div className="t course" style={{ fontSize: courseSize(courseTitle), fontFamily: "'Arimo',Arial,sans-serif" }}>{courseTitle}</div>
+        {course.title_ar && <div className="t ar a4">{course.title_ar}</div>}
+        <div className="t facts">{course.total_sessions} sessions · {hours} hours &nbsp;·&nbsp; Issued on {date}</div>
+        <div className="sg" style={{ left: 89 }}><b>{teacher.name.toUpperCase()}</b><i>Course teacher · <span>معلم الدورة</span></i></div>
+        <div className="sg" style={{ left: 493 }}><b>{FOUNDER.en.toUpperCase()}</b><i>{FOUNDER.role_en} · <span>{FOUNDER.role_ar}</span></i></div>
+        <div className="sb">SB</div>
         <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />
-        <div className="ver"><span>Reference · رقم الشهادة</span><b>{ce.certificate_no}</b><span>Verification code · رمز التحقق</span><b>{ce.verify_code}</b></div>
-      </div></div></div>
+        <div className="ver"><span>Reference · <em>رقم الشهادة</em></span><span>{ce.certificate_no}</span><span>Verification code · <em>رمز التحقق</em></span><span>{ce.verify_code}</span></div>
+      </div></div></div></div>
     </>
   );
 }
