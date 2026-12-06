@@ -15,20 +15,24 @@ function Inner() {
   const [classes, setClasses] = useState([]);
   const [students, setStudents] = useState([]);
   const [msg, setMsg] = useState(null);
+  const [certCount, setCertCount] = useState(0);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('active');
   const [f, setF] = useState({ name: '', phone: '', age: '', guardian_name: '', class_id: '', discount: 0 });
   const [en, setEn] = useState({ student_id: '', class_id: '', discount: 0 });
 
   const load = useCallback(async () => {
-    const [s, e, fin, att, c, crs] = await Promise.all([
+    const [s, e, fin, att, c, crs, cert] = await Promise.all([
       supabase.from('students').select('*').order('id'),
       supabase.from('enrollments').select('student_id,class_id,discount_pct,status'),
       showMoney ? supabase.from('v_enrollment_finance').select('*') : Promise.resolve({ data: [] }),
       supabase.from('v_student_attendance').select('*'),
       supabase.from('classes').select('id,name,status,course_id').order('id'),
       supabase.from('courses').select('id,level'),
+      supabase.from('certificates').select('student_id,class_id,certificate_no,issued_on'),
     ]);
+    const certM = Object.fromEntries((cert.data || []).map((x) => [x.student_id + '|' + x.class_id, x]));
+    setCertCount((cert.data || []).length);
     setStudents(s.data || []); setClasses(c.data || []);
     const lvl = Object.fromEntries((crs.data || []).map((x) => [x.id, x.level]));
     const cname = Object.fromEntries((c.data || []).map((x) => [x.id, x.name + (lvl[x.course_id] && !String(x.name).includes(lvl[x.course_id]) ? ' · ' + lvl[x.course_id] : '')]));
@@ -39,7 +43,7 @@ function Inner() {
     for (const st of s.data || []) {
       const ens = (e.data || []).filter((x) => x.student_id === st.id);
       if (ens.length === 0) out.push({ ...st, class_id: '—' });
-      for (const x of ens) out.push({ ...st, class_id: x.class_id, class_label: cname[x.class_id] || x.class_id, enr: x.status, discount: x.discount_pct, fin: finM[key(x)], att: attM[key(x)] });
+      for (const x of ens) out.push({ ...st, class_id: x.class_id, class_label: cname[x.class_id] || x.class_id, enr: x.status, discount: x.discount_pct, fin: finM[key(x)], att: attM[key(x)], cert: certM[key(x)] });
     }
     setRows(out);
   }, [showMoney]);
@@ -59,6 +63,24 @@ function Inner() {
     }
     setMsg({ type: 'ok', text: `Student ${id} added.` });
     setF({ name: '', phone: '', age: '', guardian_name: '', class_id: '', discount: 0 });
+    load();
+  };
+
+  const issueCert = async (r) => {
+    setMsg(null);
+    if (!confirm(`Issue a certificate to ${r.name} for ${r.class_label}?`)) return;
+    const year = new Date().getFullYear();
+    const { data: all } = await supabase.from('certificates').select('certificate_no');
+    const max = (all || []).reduce((m, x) => { const mm = String(x.certificate_no).match(new RegExp(`^SB-${year}-(\\d+)$`)); return mm ? Math.max(m, Number(mm[1])) : m; }, 0);
+    const no = `SB-${year}-${String(max + 1).padStart(4, '0')}`;
+    const { error } = await supabase.from('certificates').insert({ student_id: r.id, class_id: r.class_id, certificate_no: no, issued_on: today() });
+    if (error) return setMsg({ type: 'err', text: error.message });
+    setMsg({ type: 'ok', text: `Certificate ${no} issued to ${r.name}. The student can now see it in the portal.` }); load();
+  };
+  const revokeCert = async (r) => {
+    if (!confirm(`Cancel certificate ${r.cert.certificate_no} of ${r.name}? The student will see "not issued yet" again.`)) return;
+    const { error } = await supabase.from('certificates').delete().eq('student_id', r.id).eq('class_id', r.class_id);
+    if (error) return setMsg({ type: 'err', text: error.message });
     load();
   };
 
@@ -126,7 +148,7 @@ function Inner() {
         <div className="scroll"><table>
           <thead><tr><th>ID</th><th>Name</th><th>Student</th><th>Class</th><th>Enrollment</th>
             {showMoney && <><th className="right">Net fee</th><th className="right">Paid</th><th className="right">Balance</th><th>Payment</th></>}
-            <th>Attendance</th></tr></thead>
+            <th>Attendance</th><th>Certificate</th></tr></thead>
           <tbody>{shown.map((r, i) => (
             <tr key={r.id + r.class_id + i}>
               <td>{r.id}</td><td>{r.name}</td><td><span className={`pill ${r.status}`}>{r.status}</span></td><td>{r.class_label ? <>{r.class_label}<div className="muted" style={{ fontSize: 11 }}>{r.class_id}</div></> : r.class_id}</td>
@@ -138,6 +160,9 @@ function Inner() {
                 <td>{r.fin ? <span className={`pill ${r.fin.payment_status}`}>{Number(r.discount) === 100 ? 'free' : r.fin.payment_status}</span> : ''}</td>
               </>}
               <td>{r.att ? `${r.att.attended} present · ${r.att.absences} absent` : ''}</td>
+              <td>{r.enr && (r.cert
+                ? <><span className="pill completed">Issued</span><div className="muted" style={{ fontSize: 11 }}>{r.cert.certificate_no} · {r.cert.issued_on}</div>{role === 'admin' && <button className="small ghost" onClick={() => revokeCert(r)}>Cancel</button>}</>
+                : <>{canEdit ? <button className="small" onClick={() => issueCert(r)}>Issue certificate</button> : <span className="muted">Not issued</span>}</>)}</td>
             </tr>))}</tbody>
         </table></div>
       </div>

@@ -99,7 +99,7 @@ function Inner() {
 
 export default function Families() {
   return (
-    <Shell title="Family access" subtitle="Invite students and parents to see classes, tasks and announcements" roles={ROLES}>
+    <Shell title="Access" subtitle="Invite students and parents to see classes, tasks and announcements" roles={ROLES}>
       <Inner />
     </Shell>
   );
