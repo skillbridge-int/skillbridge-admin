@@ -29,10 +29,10 @@ function Inner() {
       supabase.from('v_student_attendance').select('*'),
       supabase.from('classes').select('id,name,status,course_id').order('id'),
       supabase.from('courses').select('id,level'),
-      supabase.from('certificates').select('student_id,class_id,certificate_no,issued_on'),
+      supabase.from('certificates').select('student_id,class_id,status,certificate_no,issued_on,teacher_note,admin_note,declined_by'),
     ]);
     const certM = Object.fromEntries((cert.data || []).map((x) => [x.student_id + '|' + x.class_id, x]));
-    setCertCount((cert.data || []).length);
+    setCertCount((cert.data || []).filter((x) => x.status === 'pending_admin').length);
     setStudents(s.data || []); setClasses(c.data || []);
     const lvl = Object.fromEntries((crs.data || []).map((x) => [x.id, x.level]));
     const cname = Object.fromEntries((c.data || []).map((x) => [x.id, x.name + (lvl[x.course_id] && !String(x.name).includes(lvl[x.course_id]) ? ' · ' + lvl[x.course_id] : '')]));
@@ -66,19 +66,17 @@ function Inner() {
     load();
   };
 
-  const issueCert = async (r) => {
+  const decideCert = async (r, approve) => {
     setMsg(null);
-    if (!confirm(`Issue a certificate to ${r.name} for ${r.class_label}?`)) return;
-    const year = new Date().getFullYear();
-    const { data: all } = await supabase.from('certificates').select('certificate_no');
-    const max = (all || []).reduce((m, x) => { const mm = String(x.certificate_no).match(new RegExp(`^SB-${year}-(\\d+)$`)); return mm ? Math.max(m, Number(mm[1])) : m; }, 0);
-    const no = `SB-${year}-${String(max + 1).padStart(4, '0')}`;
-    const { error } = await supabase.from('certificates').insert({ student_id: r.id, class_id: r.class_id, certificate_no: no, issued_on: today() });
+    let note = null;
+    if (approve) { if (!confirm(`Approve the certificate of ${r.name} for ${r.class_label}?\nA reference number will be created.${r.fin && Number(r.fin.balance) > 0 ? `\n\nNote: this student still owes ${money(r.fin.balance)}.` : ''}`)) return; }
+    else { note = prompt(`Why is the certificate of ${r.name} not approved? (the teacher will see this)`); if (!note || !note.trim()) return; }
+    const { data, error } = await supabase.rpc('admin_decide_certificate', { p_student: r.id, p_class: r.class_id, p_approve: approve, p_note: note });
     if (error) return setMsg({ type: 'err', text: error.message });
-    setMsg({ type: 'ok', text: `Certificate ${no} issued to ${r.name}. The student can now see it in the portal.` }); load();
+    setMsg({ type: 'ok', text: approve ? `Certificate ${data} approved for ${r.name}. The student can now see it in the portal.` : 'Marked as not approved.' }); load();
   };
   const revokeCert = async (r) => {
-    if (!confirm(`Cancel certificate ${r.cert.certificate_no} of ${r.name}? The student will see "not issued yet" again.`)) return;
+    if (!confirm(`Cancel certificate ${r.cert.certificate_no} of ${r.name}? The teacher will need to approve again before a new one is issued.`)) return;
     const { error } = await supabase.from('certificates').delete().eq('student_id', r.id).eq('class_id', r.class_id);
     if (error) return setMsg({ type: 'err', text: error.message });
     load();
@@ -136,6 +134,7 @@ function Inner() {
           </form>
         </div>
       )}
+      {role === 'admin' && certCount > 0 && <div className="msg ok">{certCount} certificate{certCount > 1 ? 's' : ''} approved by the teacher and waiting for your approval. Look for “Teacher approved” in the Certificate column.</div>}
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
           <div className="tabs" style={{ margin: 0 }}>
@@ -160,9 +159,13 @@ function Inner() {
                 <td>{r.fin ? <span className={`pill ${r.fin.payment_status}`}>{Number(r.discount) === 100 ? 'free' : r.fin.payment_status}</span> : ''}</td>
               </>}
               <td>{r.att ? `${r.att.attended} present · ${r.att.absences} absent` : ''}</td>
-              <td>{r.enr && (r.cert
-                ? <><span className="pill completed">Issued</span><div className="muted" style={{ fontSize: 11 }}>{r.cert.certificate_no} · {r.cert.issued_on}</div>{role === 'admin' && <button className="small ghost" onClick={() => revokeCert(r)}>Cancel</button>}</>
-                : <>{canEdit ? <button className="small" onClick={() => issueCert(r)}>Issue certificate</button> : <span className="muted">Not issued</span>}</>)}</td>
+              <td>{r.enr && (() => {
+                const c = r.cert;
+                if (!c) return <span className="muted">Waiting for the teacher</span>;
+                if (c.status === 'issued') return <><span className="pill completed">Issued</span><div className="muted" style={{ fontSize: 11 }}>{c.certificate_no} · {c.issued_on}</div>{role === 'admin' && <button className="small ghost" onClick={() => revokeCert(r)}>Cancel</button>}</>;
+                if (c.status === 'declined') return <><span className="pill unpaid">Not approved</span><div className="muted" style={{ fontSize: 11 }}>by {c.declined_by}{(c.declined_by === 'admin' ? c.admin_note : c.teacher_note) ? `: ${c.declined_by === 'admin' ? c.admin_note : c.teacher_note}` : ''}</div></>;
+                return <><span className="pill active">Teacher approved</span>{c.teacher_note && <div className="muted" style={{ fontSize: 11 }}>“{c.teacher_note}”</div>}{role === 'admin' ? <div style={{ display: 'flex', gap: 6, marginTop: 4 }}><button className="small" onClick={() => decideCert(r, true)}>Approve</button><button className="small ghost" onClick={() => decideCert(r, false)}>Decline</button></div> : <div className="muted" style={{ fontSize: 11 }}>Waiting for the admin</div>}</>;
+              })()}</td>
             </tr>))}</tbody>
         </table></div>
       </div>

@@ -16,6 +16,24 @@ function Inner() {
   const [earn, setEarn] = useState([]);
   const [bal, setBal] = useState(null);
   const [payouts, setPayouts] = useState([]);
+  const [certOpen, setCertOpen] = useState(null);
+  const [certRows, setCertRows] = useState([]);
+  const [certMsg, setCertMsg] = useState(null);
+  const openCerts = async (cid) => {
+    if (certOpen === cid) return setCertOpen(null);
+    setCertMsg(null); setCertOpen(cid);
+    const r = await supabase.rpc('teacher_cert_roster', { cid }); setCertRows(r.data || []);
+  };
+  const decide = async (cid, row, approve) => {
+    let note = null;
+    if (approve) { note = prompt(`Recommend ${row.name} for the certificate. Add a short note (optional):`, ''); if (note === null) return; }
+    else { note = prompt(`Why is ${row.name} not entitled to the certificate? (required)`); if (!note || !note.trim()) return; }
+    const { error } = await supabase.rpc('teacher_decide_certificate', { p_student: row.student_id, p_class: cid, p_approve: approve, p_note: note });
+    if (error) return setCertMsg({ type: 'err', text: error.message });
+    setCertMsg({ type: 'ok', text: approve ? `${row.name} is recommended. The admin will now review it.` : `${row.name} is marked as not entitled.` });
+    const r = await supabase.rpc('teacher_cert_roster', { cid }); setCertRows(r.data || []);
+  };
+  const certLabel = (st) => ({ pending_admin: 'You approved · waiting for the admin', issued: 'Certificate issued', declined: 'Not approved' }[st] || 'Not decided yet');
 
   useEffect(() => {
     (async () => {
@@ -59,6 +77,22 @@ function Inner() {
               <div className="muted">{c.id}</div>
               <div><span className="bar" style={{ width: 180 }}><i style={{ width: `${pct}%` }} /></span> {h}/{tot} sessions · {pct}%</div>
               {c.status === 'active' && <div className="chips">{(rosters[c.id] || []).map((r) => <span key={r.student_id} className="chip">{r.name}</span>)}</div>}
+              <div><button className="small ghost" onClick={() => openCerts(c.id)}>{certOpen === c.id ? 'Hide certificates' : 'Certificates'}</button></div>
+              {certOpen === c.id && <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
+                {certMsg && <div className={`msg ${certMsg.type}`}>{certMsg.text}</div>}
+                <p className="muted" style={{ margin: 0 }}>Confirm which students deserve a certificate from the academic side (attendance, progress, results). The admin then approves it administratively.</p>
+                {certRows.length === 0 && <div className="muted">No students in this class.</div>}
+                {certRows.map((r) => (
+                  <div key={r.student_id} style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+                    <b>{r.name}</b> <small className="muted">· attended {r.attended} · absent {r.absences} of {r.held} sessions held</small>
+                    <div><span className={`pill ${r.cert_status === 'issued' ? 'completed' : r.cert_status === 'declined' ? 'unpaid' : 'active'}`}>{certLabel(r.cert_status)}</span>{r.certificate_no && <small className="muted"> {r.certificate_no}</small>}</div>
+                    {r.cert_status === 'declined' && r.admin_note && <div className="muted" style={{ fontSize: 12 }}>Admin: {r.admin_note}</div>}
+                    {r.cert_status !== 'issued' && <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                      {r.cert_status !== 'pending_admin' && <button className="small" onClick={() => decide(c.id, r, true)}>Entitled to a certificate</button>}
+                      {r.cert_status !== 'declined' && <button className="small ghost" onClick={() => decide(c.id, r, false)}>Not entitled</button>}
+                    </div>}
+                  </div>))}
+              </div>}
             </div>
           );
         })}

@@ -47,7 +47,7 @@ function Inner() {
       supabase.from('announcements').select('*').order('created_at', { ascending: false }),
       supabase.from('task_done').select('*'),
       supabase.from('task_comments').select('*').order('created_at'),
-      supabase.from('certificates').select('student_id,class_id,certificate_no,issued_on'),
+      supabase.from('certificates').select('student_id,class_id,status,certificate_no,issued_on'),
     ]);
     setCerts(ce.data || []);
     setRows(o.data || []); setTasks(t.data || []); setNews(a.data || []); setDone(d.data || []); setComments(c.data || []);
@@ -96,9 +96,9 @@ function Inner() {
               <div className="muted">Teacher: {r.teacher_name}{r.schedule_note ? ` · ${r.schedule_note}` : ''}</div>
               <div><span className="bar" style={{ width: 180 }}><i style={{ width: `${pct}%` }} /></span> {r.held}/{r.total} sessions · {pct}%</div>
               <div className="chips"><span className="chip">Attended {r.attended}</span><span className="chip">Absent {r.absences}</span></div>
-              {(() => { const ce = certs.find((x) => x.student_id === r.student_id && x.class_id === r.class_id); return ce
+              {(() => { const ce = certs.find((x) => x.student_id === r.student_id && x.class_id === r.class_id); return ce && ce.status === 'issued'
                 ? <div className="chips"><span className="chip" style={{ background: '#dcfce7', color: '#166534' }}>Certificate issued · {fmtDate(ce.issued_on)} · No. {ce.certificate_no}</span></div>
-                : <div className="muted">Certificate: not issued yet</div>; })()}
+                : <div className="muted">{ce && ce.status === 'pending_admin' ? 'Certificate: being reviewed' : 'Certificate: not issued yet'}</div>; })()}
             </div>
           );
         })}</div>
