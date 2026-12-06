@@ -83,6 +83,29 @@ function Inner() {
     load();
   };
 
+  const addCourse = async () => {
+    const id = nextId('CRS', rows.map((r) => r.id));
+    const { error } = await supabase.from('courses').insert({ id, name: 'New course', total_price: 0, total_sessions: 12, session_minutes: 60, published: false, show_price: false, teacher_type: 'local', web_currency: 'LYD' });
+    if (error) return setMsg({ type: 'err', text: error.message });
+    setMsg({ type: 'ok', text: `${id} added at the bottom of the list. Fill it in and press Save.` }); load();
+  };
+  const [nc, setNc] = useState({ course_id: '', teacher_id: '', start_date: '', name: '' });
+  const [opts, setOpts] = useState({ courses: [], teachers: [] });
+  useEffect(() => { if (tab !== 'Classes') return; (async () => {
+    const [c, t] = await Promise.all([supabase.from('courses').select('id,name,teacher_type').order('id'), supabase.from('teachers').select('id,name,teacher_type').order('name')]);
+    setOpts({ courses: c.data || [], teachers: t.data || [] });
+  })(); }, [tab, rows.length]);
+  const addClass = async () => {
+    if (!nc.course_id || !nc.teacher_id) return setMsg({ type: 'err', text: 'Choose the course and the teacher first.' });
+    const id = nextId('CLS', rows.filter((r) => String(r.id).startsWith('CLS-')).map((r) => r.id));
+    const c = opts.courses.find((x) => x.id === nc.course_id);
+    const name = nc.name.trim() || `${c ? c.name : 'Class'} · ${nc.start_date || 'new'}`;
+    const { error } = await supabase.from('classes').insert({ id, name, course_id: nc.course_id, teacher_id: nc.teacher_id, start_date: nc.start_date || null, status: 'active', open_for_enrollment: true });
+    if (error) return setMsg({ type: 'err', text: error.message });
+    setNc({ course_id: '', teacher_id: '', start_date: '', name: '' });
+    setMsg({ type: 'ok', text: `Class ${id} added. It is open for enrolment.` }); load();
+  };
+
   const addMember = async () => {
     const id = nextId('TM', rows.map((r) => r.id));
     const { error } = await supabase.from('team_members').insert({ id, name: 'New member', sort: rows.length + 1, published: false });
@@ -103,11 +126,26 @@ function Inner() {
         {Object.entries(SETTING_LABELS).map(([k, l]) => <Field key={k} label={l} value={draft[k]} onChange={(v) => setDraft({ ...draft, [k]: v })} area={/about|note/.test(k)} />)}
         <button disabled={busy} onClick={saveSettings}>Save settings</button>
       </div>);
-    return rows.map((r) => (
+    const form = tab === 'Classes' ? (
+      <div className="card" style={{ display: 'grid', gap: 10 }}>
+        <b>Add a new class</b>
+        <label style={{ display: 'grid', gap: 4 }}>Course<select value={nc.course_id} onChange={(e) => setNc({ ...nc, course_id: e.target.value })}><option value="">Choose…</option>{opts.courses.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.teacher_type})</option>)}</select></label>
+        <label style={{ display: 'grid', gap: 4 }}>Teacher<select value={nc.teacher_id} onChange={(e) => setNc({ ...nc, teacher_id: e.target.value })}><option value="">Choose…</option>{opts.teachers.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.teacher_type})</option>)}</select></label>
+        {(() => { const c = opts.courses.find((x) => x.id === nc.course_id), t = opts.teachers.find((x) => x.id === nc.teacher_id); return c && t && c.teacher_type !== t.teacher_type ? <p style={{ margin: 0, color: '#b42318' }}>The course is for {c.teacher_type} teachers but this teacher is {t.teacher_type}. The class would be hidden on the website. Change the course's “Taught by” first.</p> : null; })()}
+        <Field label="Start date" type="date" value={nc.start_date} onChange={(v) => setNc({ ...nc, start_date: v })} />
+        <Field label="Class name (optional — made automatically if empty)" value={nc.name} onChange={(v) => setNc({ ...nc, name: v })} />
+        <button disabled={busy} onClick={addClass}>+ Add class</button>
+      </div>) : null;
+    const list = rows.map((r) => (
       <div className="card" key={r.id} style={{ display: 'grid', gap: 10 }}>
         <b>{r.id} · {r.name || r.title_en}</b>
         {tab === 'Courses' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
+          <Field label="Course name (English, as used in the system)" value={r.name} onChange={(v) => set(r.id, 'name', v)} />
+          <Field label="Level (English), e.g. B1" value={r.level} onChange={(v) => set(r.id, 'level', v)} />
+          <Field label="Course price in LYD (what students pay in the system)" type="number" value={r.total_price} onChange={(v) => set(r.id, 'total_price', v === '' ? 0 : Number(v))} />
+          <Field label="Number of sessions" type="number" value={r.total_sessions} onChange={(v) => set(r.id, 'total_sessions', v === '' ? 1 : Number(v))} />
+          <Field label="Minutes per session" type="number" value={r.session_minutes} onChange={(v) => set(r.id, 'session_minutes', v === '' ? 60 : Number(v))} />
           <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 10, display: 'grid', gap: 8 }}>
             <label style={{ display: 'grid', gap: 4 }}>Taught by
               <select value={r.teacher_type || 'local'} onChange={(e) => { const f = e.target.value === 'foreign'; set(r.id, 'teacher_type', e.target.value); set(r.id, 'web_currency', f ? (r.web_currency === 'EUR' ? 'EUR' : 'USD') : 'LYD'); }}>
@@ -123,7 +161,7 @@ function Inner() {
           <Field label="Summary (English)" value={r.summary_en} onChange={(v) => set(r.id, 'summary_en', v)} area />
           <Field label="Summary (Arabic)" value={r.summary_ar} onChange={(v) => set(r.id, 'summary_ar', v)} area />
           <label>Picture (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'image_path', 'site-media', 5242880, e.target.files[0])} /></label>
-          <button disabled={busy} onClick={() => save(r, ['published', 'show_price', 'web_price', 'web_currency', 'teacher_type', 'title_ar', 'level_ar', 'summary_en', 'summary_ar', 'image_path'])}>Save</button></>}
+          <button disabled={busy} onClick={() => save(r, ['name', 'level', 'total_price', 'total_sessions', 'session_minutes', 'published', 'show_price', 'web_price', 'web_currency', 'teacher_type', 'title_ar', 'level_ar', 'summary_en', 'summary_ar', 'image_path'])}>Save</button></>}
         {tab === 'Teachers' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
           <Field label="Name (Arabic)" value={r.name_ar} onChange={(v) => set(r.id, 'name_ar', v)} />
@@ -177,11 +215,12 @@ function Inner() {
           <label>Cover (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'cover_path', 'site-media', 5242880, e.target.files[0])} /></label>
           <div style={{ display: 'flex', gap: 8 }}><button disabled={busy} onClick={() => save(r, ['published', 'title_en', 'title_ar', 'author', 'description_en', 'description_ar', 'has_digital', 'has_physical', 'price_digital', 'price_physical', 'stock', 'file_path', 'cover_path'])}>Save</button><button className="danger" onClick={() => delBook(r)}>Delete</button></div></>}
       </div>));
+    return <>{form}{list}</>;
   };
   return (
     <>
       <Msg msg={msg} />
-      <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{TABS.map((t) => <button key={t} className={t === tab ? '' : 'ghost'} onClick={() => setTab(t)}>{t}</button>)}{tab === 'Books' && <button className="small" onClick={addBook}>+ Add book</button>}{tab === 'Management' && <button className="small" onClick={addMember}>+ Add member</button>}</div>
+      <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{TABS.map((t) => <button key={t} className={t === tab ? '' : 'ghost'} onClick={() => setTab(t)}>{t}</button>)}{tab === 'Courses' && <button className="small" onClick={addCourse}>+ Add course</button>}{tab === 'Books' && <button className="small" onClick={addBook}>+ Add book</button>}{tab === 'Management' && <button className="small" onClick={addMember}>+ Add member</button>}</div>
       {body()}
     </>
   );
