@@ -77,8 +77,8 @@ function Inner() {
               <div className="muted">{c.id}</div>
               <div><span className="bar" style={{ width: 180 }}><i style={{ width: `${pct}%` }} /></span> {h}/{tot} sessions · {pct}%</div>
               {c.status === 'active' && <div className="chips">{(rosters[c.id] || []).map((r) => <span key={r.student_id} className="chip">{r.name}</span>)}</div>}
-              <div><button className="small ghost" onClick={() => openCerts(c.id)}>{certOpen === c.id ? 'Hide certificates' : 'Certificates'}</button></div>
-              {certOpen === c.id && <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
+              <div><button className="small" style={{ background: certOpen === c.id ? 'var(--navy)' : 'var(--card)', color: certOpen === c.id ? '#fff' : 'var(--blue2)', border: '2px solid var(--blue2)', fontWeight: 700 }} onClick={() => openCerts(c.id)}>{certOpen === c.id ? 'Hide certificates' : '🎓 Certificates'}</button></div>
+              {certOpen === c.id && <div style={{ display: 'grid', gap: 8, marginTop: 6, border: '2px solid var(--blue2)', borderRadius: 12, padding: 12, background: 'rgba(30,149,233,.06)' }}>
                 {certMsg && <div className={`msg ${certMsg.type}`}>{certMsg.text}</div>}
                 <p className="muted" style={{ margin: 0 }}>Confirm which students deserve a certificate from the academic side (attendance, progress, results). The admin then approves it administratively.</p>
                 {certRows.length === 0 && <div className="muted">No students in this class.</div>}
