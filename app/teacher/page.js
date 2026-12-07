@@ -70,8 +70,6 @@ function Inner() {
       <div className="grid">
         <Kpi icon="classes" label="Active classes" value={classes.filter((c) => c.status === 'active').length} />
         <Kpi icon="sessions" label="Sessions held this month" value={heldThisMonth} />
-        <Kpi icon="payments" label="Earned this month (LYD)" value={money(earnedThisMonth)} tone="ok" />
-        <Kpi icon="payments" label="Balance to be paid to you (LYD)" value={money(bal?.balance || 0)} hint={bal ? `Earned ${money(bal.total_due)} · Paid ${money(bal.total_paid)}` : ''} />
       </div>
       <div className="card" style={{ marginBottom: 16, border: waiting.length ? '2px solid var(--blue2)' : undefined }}>
         <h2>Work waiting for your correction {waiting.length > 0 && <span className="pill active">{waiting.length}</span>}</h2>
@@ -111,22 +109,7 @@ function Inner() {
           );
         })}
       </div>
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2>My earnings by month</h2>
-        <div className="scroll"><table>
-          <thead><tr><th>Month</th><th>Class</th><th>Sessions held</th><th>Paying students</th><th className="right">My fee (LYD)</th></tr></thead>
-          <tbody>{earn.length === 0 && <tr><td colSpan="5" className="muted">No earnings yet.</td></tr>}
-            {earn.map((x, i) => <tr key={i}><td>{String(x.month).slice(0, 7)}</td><td>{L(x.class_id)}</td><td>{x.sessions_held}</td><td>{x.students}</td><td className="right"><b>{money(x.teacher_due)}</b></td></tr>)}</tbody>
-        </table></div>
-        <p className="muted" style={{ marginBottom: 0 }}>Fees are calculated from the sessions you held in your own classes.</p>
-      </div>
-      {payouts.length > 0 && (
-        <div className="card"><h2>Payments received</h2>
-          <div className="scroll"><table>
-            <thead><tr><th>Date</th><th>For month</th><th className="right">Amount (LYD)</th></tr></thead>
-            <tbody>{payouts.map((p) => <tr key={p.id}><td>{p.paid_on || '—'}</td><td>{String(p.month).slice(0, 7)}</td><td className="right">{money(p.amount)}</td></tr>)}</tbody>
-          </table></div></div>
-      )}
+      {/* Earnings and payments are hidden from the teacher portal for now. */}
     </>
   );
 }
