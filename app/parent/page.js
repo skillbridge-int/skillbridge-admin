@@ -81,12 +81,13 @@ function Inner() {
   const [done, setDone] = useState([]);
   const [comments, setComments] = useState([]);
   const [subs, setSubs] = useState([]);
+  const [lnotes, setLnotes] = useState([]);
   const [certs, setCerts] = useState([]);
   const [who, setWho] = useState('');     // student id filter
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
-    const [o, t, a, d, c, ce, sb] = await Promise.all([
+    const [o, t, a, d, c, ce, sb, ln] = await Promise.all([
       supabase.rpc('family_overview'),
       supabase.from('tasks').select('*').order('created_at', { ascending: false }),
       supabase.from('announcements').select('*').order('created_at', { ascending: false }),
@@ -94,8 +95,9 @@ function Inner() {
       supabase.from('task_comments').select('*').order('created_at'),
       supabase.from('certificates').select('student_id,class_id,status,certificate_no,issued_on'),
       supabase.from('task_submissions').select('*'),
+      supabase.from('class_notes').select('*').order('created_at', { ascending: false }),
     ]);
-    setSubs(sb.data || []);
+    setSubs(sb.data || []); setLnotes(ln.data || []);
     setCerts(ce.data || []);
     setRows(o.data || []); setTasks(t.data || []); setNews(a.data || []); setDone(d.data || []); setComments(c.data || []);
     setLoaded(true);
@@ -108,6 +110,7 @@ function Inner() {
   const myClassIds = new Set(shownRows.map((r) => r.class_id));
   const labelOf = Object.fromEntries(rows.map((r) => [r.class_id, classLabel(r)]));
   const shownTasks = tasks.filter((t) => myClassIds.has(t.class_id));
+  const shownNotes = lnotes.filter((n) => myClassIds.has(n.class_id));
   const shownNews = news.filter((n) => !n.class_id || myClassIds.has(n.class_id));
   const isDone = (tid, sid) => done.some((d) => d.task_id === tid && d.student_id === sid);
   const toggle = async (tid, sid) => {
@@ -130,7 +133,7 @@ function Inner() {
         <div className="tabs"><button className={!who ? 'on' : ''} onClick={() => setWho('')}>All children</button>
           {kids.map((k) => <button key={k.id} className={who === k.id ? 'on' : ''} onClick={() => setWho(k.id)}>{k.name}</button>)}</div>
       )}
-      <div className="tabs">{[['classes', 'My classes'], ['tasks', `Tasks (${shownTasks.length})`], ['news', `Announcements (${shownNews.length})`]].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="tabs">{[['classes', 'My classes'], ['tasks', `Tasks (${shownTasks.length})`], ['notes', `Lecture notes (${shownNotes.length})`], ['news', `Announcements (${shownNews.length})`]].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === 'classes' && (
         <div className="two">{shownRows.map((r) => {
@@ -149,6 +152,26 @@ function Inner() {
             </div>
           );
         })}</div>
+      )}
+
+      {tab === 'notes' && (
+        <div className="stack">
+          {shownNotes.length === 0 && <div className="card muted">No lecture notes yet.</div>}
+          {shownNotes.map((n) => (
+            <div className="card" key={n.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <h3 style={{ margin: 0 }}>{n.title}</h3>
+                {n.for_date && <span className="pill active">For {fmtDate(n.for_date)}</span>}
+              </div>
+              <div className="muted">{labelOf[n.class_id]} · {n.author_name} · {fmtDate(n.created_at)}</div>
+              {n.body && <p style={{ whiteSpace: 'pre-wrap' }}>{n.body}</p>}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {n.link_url && <a href={n.link_url} target="_blank" rel="noopener noreferrer"><button type="button" className="ghost small">Open link</button></a>}
+                {n.file_path && <button type="button" className="small" onClick={() => openFile(n.file_path)}>Download {n.file_name || 'file'}</button>}
+              </div>
+            </div>
+          ))}
+        </div>
       )}
 
       {tab === 'tasks' && (
