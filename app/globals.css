@@ -127,3 +127,14 @@ button.danger{background:var(--bad);box-shadow:none}
 .chip.absent{color:var(--bad);background:var(--badbg);border-color:transparent;font-weight:600}
 .certok{display:flex;align-items:center;gap:10px;border:1px solid #bbf7d0;background:#f0fdf4;border-radius:12px;padding:10px 14px}
 .certok b{display:block;color:#166534;font-size:14.5px}.certok small{display:block;color:#3f6b4f;font-size:12.5px;margin-top:1px}
+
+.navbadge{margin-left:auto;background:#e11d2e;color:#fff;font-style:normal;font-size:11px;font-weight:700;min-width:19px;height:19px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.ackwrap{border:2px solid #e11d2e;background:#fff5f5;border-radius:12px;padding:12px 14px;margin:0 0 16px}
+.ackhead{color:#b3121f;font-weight:600;margin-bottom:8px}
+.ackhead b{background:#e11d2e;color:#fff;border-radius:99px;padding:1px 9px;margin-inline-end:6px}
+.ackitem{background:#fff;border:1px solid #f1c4c8;border-radius:10px;padding:10px 12px;margin-top:8px}
+.ackitem.imp{border-color:#e11d2e;box-shadow:0 0 0 2px rgba(225,29,46,.12)}
+.acktitle{font-weight:700}
+.ackflag{background:#e11d2e;color:#fff;border-radius:6px;font-size:11px;padding:1px 8px;margin-inline-end:8px;font-weight:700}
+.ackbody{white-space:pre-wrap;margin:6px 0}
+.ackfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}

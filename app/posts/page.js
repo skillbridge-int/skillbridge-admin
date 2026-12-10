@@ -81,7 +81,9 @@ function Inner() {
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [t, setT] = useState({ title: '', instructions: '', due_date: '', link_url: '', file: null });
-  const [a, setA] = useState({ audience: '', title: '', body: '' });
+  const [a, setA] = useState({ audience: '', person: '', important: false, title: '', body: '' });
+  const [people, setPeople] = useState([]);
+  const [track, setTrack] = useState({});
   const err = (e) => setMsg({ type: 'err', text: e.message || String(e) });
 
   const load = useCallback(async () => {
@@ -94,6 +96,7 @@ function Inner() {
       supabase.from('task_submissions').select('*'),
     ]);
     setSubs(sb.data || []);
+    if (me.role === 'admin') { const pr = await supabase.from('profiles').select('id,full_name,role').neq('role', 'admin').order('full_name'); setPeople(pr.data || []); }
     const cl = c.data || [];
     setClasses(cl); setTasks(tk.data || []); setNews(an.data || []); setDone(dn.data || []); setComments(cm.data || []);
     const r = {};
@@ -119,13 +122,27 @@ function Inner() {
   };
   const addNews = async (e) => {
     e.preventDefault(); setMsg(null);
-    const class_id = a.audience || cid || null;
-    if (!class_id && me.role !== 'admin') return err({ message: 'Choose a class first.' });
+    const sel = a.audience; // '', all, teachers, families, person, or a class id
+    let row = { title: a.title.trim(), body: a.body || null, important: !!a.important };
+    if (me.role === 'admin') {
+      if (sel === '__person') { if (!a.person) return err({ message: 'Choose the person.' }); row = { ...row, audience: 'person', target_profile: a.person }; }
+      else if (['all', 'teachers', 'families'].includes(sel)) row = { ...row, audience: sel };
+      else if (sel || cid) row = { ...row, audience: 'class', class_id: sel || cid };
+      else row = { ...row, audience: 'all' };
+    } else {
+      if (!cid) return err({ message: 'Choose a class first.' });
+      row = { ...row, audience: 'class', class_id: cid };
+    }
     setBusy(true);
-    const { error } = await supabase.from('announcements').insert({ class_id, title: a.title.trim(), body: a.body || null });
+    const { error } = await supabase.from('announcements').insert(row);
     setBusy(false);
     if (error) return err(error);
-    setA({ audience: '', title: '', body: '' }); setMsg({ type: 'ok', text: 'Announcement posted.' }); load();
+    setA({ audience: '', person: '', important: false, title: '', body: '' }); setMsg({ type: 'ok', text: 'Announcement posted. Everyone it is sent to will see a red notice until they confirm they read it.' }); load();
+  };
+  const showTrack = async (x) => {
+    if (track[x.id]) return setTrack({ ...track, [x.id]: null });
+    const r = await supabase.rpc('announcement_status', { aid: x.id });
+    setTrack({ ...track, [x.id]: r.data || [] });
   };
   const delTask = async (x) => { if (!confirm(`Delete the task "${x.title}" and its replies?`)) return; if (x.file_path) await supabase.storage.from('task-files').remove([x.file_path]); const { error } = await supabase.from('tasks').delete().eq('id', x.id); if (error) return err(error); load(); };
   const delNews = async (x) => { if (!confirm(`Delete "${x.title}"?`)) return; const { error } = await supabase.from('announcements').delete().eq('id', x.id); if (error) return err(error); load(); };
@@ -194,19 +211,28 @@ function Inner() {
             <h2>New announcement</h2>
             <div className="fields">
               {me.role === 'admin'
-                ? <label>Send to<select value={a.audience} onChange={(e) => setA({ ...a, audience: e.target.value })}><option value="">{cid ? 'The class chosen above' : 'Everyone'}</option>{classes.map((c) => <option key={c.id} value={c.id}>{L(c.id)}</option>)}</select></label>
+                ? <label>Send to<select value={a.audience} onChange={(e) => setA({ ...a, audience: e.target.value })}><option value="">{cid ? 'The class chosen above' : 'Everyone'}</option><option value="teachers">All teachers</option><option value="families">All students and parents</option>{classes.map((c) => <option key={c.id} value={c.id}>{L(c.id)}</option>)}<option value="__person">One person…</option></select></label>
                 : classPicker}
+              {me.role === 'admin' && a.audience === '__person' && <label>Person<select required value={a.person} onChange={(e) => setA({ ...a, person: e.target.value })}><option value="">Choose…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name} ({p.role})</option>)}</select></label>}
               <label>Title<input required value={a.title} onChange={(e) => setA({ ...a, title: e.target.value })} /></label>
             </div>
             <label style={{ marginTop: 10 }}>Message<textarea rows={3} value={a.body} onChange={(e) => setA({ ...a, body: e.target.value })} /></label>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}><input type="checkbox" style={{ width: 'auto' }} checked={a.important} onChange={(e) => setA({ ...a, important: e.target.checked })} /> Mark as important (shown first, in red)</label>
             <p><button disabled={busy}>Post announcement</button></p>
           </form>
           {shownNews.length === 0 && <div className="card muted">No announcements yet.</div>}
           {shownNews.map((x) => (
             <div className="card" key={x.id}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h3 style={{ margin: 0 }}>{x.title}</h3>{(x.author_id === me.id || me.role === 'admin') && <button className="small danger" onClick={() => delNews(x)}>Delete</button>}</div>
-              <div className="muted">{x.class_id ? L(x.class_id) : 'Everyone'} · {x.author_name} · {fmtTime(x.created_at)}</div>
+              <div className="muted">{{ all: 'Everyone', teachers: 'All teachers', families: 'All students and parents', person: 'One person' }[x.audience] || (x.class_id ? L(x.class_id) : 'Everyone')} · {x.author_name} · {fmtTime(x.created_at)}{x.important && <span className="ackflag" style={{ marginInlineStart: 8 }}>Important</span>}</div>
               {x.body && <p style={{ whiteSpace: 'pre-wrap' }}>{x.body}</p>}
+              {me.role === 'admin' && x.requires_ack && <div>
+                <button className="small ghost" onClick={() => showTrack(x)}>{track[x.id] ? 'Hide who confirmed' : 'Who confirmed?'}</button>
+                {track[x.id] && <div style={{ marginTop: 8 }}>
+                  <div className="muted">{track[x.id].filter((r) => r.read_at).length} of {track[x.id].length} confirmed</div>
+                  {track[x.id].map((r) => <div key={r.profile_id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '3px 0' }}><span>{r.full_name} <small className="muted">({r.role})</small></span><span className={`pill ${r.read_at ? 'completed' : 'unpaid'}`}>{r.read_at ? 'Confirmed ' + new Date(r.read_at).toLocaleString() : 'Not yet'}</span></div>)}
+                </div>}
+              </div>}
             </div>
           ))}
         </div>

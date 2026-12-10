@@ -28,6 +28,43 @@ export const Icon = ({ name, size = 20 }) => (
   </svg>
 );
 
+
+// Announcements that still need the user's "I read and understood".
+function AckBanner({ me, onCount }) {
+  const [items, setItems] = useState([]);
+  const [busy, setBusy] = useState(null);
+  const load = async () => {
+    const [a, r] = await Promise.all([
+      supabase.from('announcements').select('id,title,body,important,author_id,author_name,created_at').eq('requires_ack', true).order('created_at', { ascending: false }),
+      supabase.from('announcement_reads').select('announcement_id'),
+    ]);
+    const seen = new Set((r.data || []).map((x) => x.announcement_id));
+    const open = (a.data || []).filter((x) => !seen.has(x.id) && x.author_id !== me.id);
+    open.sort((x, y) => Number(y.important) - Number(x.important));
+    setItems(open); onCount(open.length);
+  };
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
+  const confirmRead = async (id) => {
+    setBusy(id);
+    await supabase.from('announcement_reads').insert({ announcement_id: id, profile_id: me.id });
+    setBusy(null); load();
+  };
+  if (!items.length) return null;
+  return (
+    <div className="ackwrap" role="alert">
+      <div className="ackhead"><b>{items.length}</b> announcement{items.length > 1 ? 's' : ''} need{items.length > 1 ? '' : 's'} your confirmation / لديك {items.length} إعلان بانتظار تأكيدك</div>
+      {items.map((x) => (
+        <div className={`ackitem${x.important ? ' imp' : ''}`} key={x.id}>
+          <div className="acktitle">{x.important && <span className="ackflag">Important · مهم</span>}{x.title}</div>
+          {x.body && <div className="ackbody" dir="auto">{x.body}</div>}
+          <div className="ackfoot"><small>{x.author_name} · {new Date(x.created_at).toLocaleDateString()}</small>
+            <button disabled={busy === x.id} onClick={() => confirmRead(x.id)}>{busy === x.id ? '…' : 'I read and understood / قرأت وفهمت'}</button></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const NAV = {
   admin: [['/', 'Dashboard', 'dashboard'], ['/students', 'Students', 'students'], ['/classes', 'Classes', 'classes'], ['/sessions', 'Sessions', 'sessions'], ['/log', 'Log a session', 'log'], ['/posts', 'Tasks & news', 'posts'], ['/notes', 'Lecture notes', 'classes'], ['/reviews', 'Student reviews', 'posts'], ['/families', 'Access', 'family'], ['/payments', 'Payments', 'payments'], ['/orders', 'Website orders', 'payments'], ['/catalog', 'Website catalog', 'classes'], ['/teachers', 'Teacher pay', 'teachers'], ['/settings', 'Settings', 'settings']],
   accountant: [['/', 'Dashboard', 'dashboard'], ['/students', 'Students', 'students'], ['/payments', 'Payments', 'payments'], ['/orders', 'Website orders', 'payments'], ['/teachers', 'Teacher pay', 'teachers']],
@@ -42,6 +79,7 @@ export default function Shell({ title, subtitle, roles, children }) {
   const path = usePathname() || '/';
   const [auth, setAuth] = useState(null);       // { role, name, teacherId, email }
   const [state, setState] = useState('checking'); // checking | ok | denied
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -76,7 +114,7 @@ export default function Shell({ title, subtitle, roles, children }) {
           </div>
           <nav>
             {nav.map(([href, label, icon]) => (
-              <Link key={href} href={href} className={isActive(href) ? 'active' : ''}><Icon name={icon} /><span>{label}</span></Link>
+              <Link key={href} href={href} className={isActive(href) ? 'active' : ''}><Icon name={icon} /><span>{label}</span>{unread > 0 && (href === '/posts' || href === '/parent') && <i className="navbadge">{unread}</i>}</Link>
             ))}
           </nav>
           <div className="who">
@@ -91,6 +129,7 @@ export default function Shell({ title, subtitle, roles, children }) {
             <h1>{title}</h1>
             {subtitle && <p className="muted">{subtitle}</p>}
           </header>
+          {auth.role !== 'admin' && <AckBanner me={auth} onCount={setUnread} />}
           {children}
         </main>
       </div>
