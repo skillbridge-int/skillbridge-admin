@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Shell, { Msg, Kpi } from '../../components/Shell';
 import { supabase } from '../../lib/supabase';
+import Rate from '../../components/Rate';
 import { fmtDate, fmtTime, isOverdue, openFile, SUB_STATUS, openSubmissionFile, uploadSubmissionFile } from '../../lib/posts';
 
 const ROLES = ['parent'];
@@ -83,11 +84,12 @@ function Inner() {
   const [subs, setSubs] = useState([]);
   const [lnotes, setLnotes] = useState([]);
   const [certs, setCerts] = useState([]);
+  const [evals, setEvals] = useState([]);
   const [who, setWho] = useState('');     // student id filter
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
-    const [o, t, a, d, c, ce, sb, ln] = await Promise.all([
+    const [o, t, a, d, c, ce, sb, ln, ev] = await Promise.all([
       supabase.rpc('family_overview'),
       supabase.from('tasks').select('*').order('created_at', { ascending: false }),
       supabase.from('announcements').select('*').order('created_at', { ascending: false }),
@@ -96,7 +98,9 @@ function Inner() {
       supabase.from('certificates').select('student_id,class_id,status,certificate_no,issued_on'),
       supabase.from('task_submissions').select('*'),
       supabase.from('class_notes').select('*').order('created_at', { ascending: false }),
+      supabase.from('evaluations').select('class_id,student_id'),
     ]);
+    setEvals(ev.data || []);
     setSubs(sb.data || []); setLnotes(ln.data || []);
     setCerts(ce.data || []);
     setRows(o.data || []); setTasks(t.data || []); setNews(a.data || []); setDone(d.data || []); setComments(c.data || []);
@@ -112,6 +116,8 @@ function Inner() {
   const shownTasks = tasks.filter((t) => myClassIds.has(t.class_id));
   const shownNotes = lnotes.filter((n) => myClassIds.has(n.class_id));
   const shownNews = news.filter((n) => !n.class_id || myClassIds.has(n.class_id));
+  const finished = (r) => r.enrollment_status === 'completed' || r.class_status === 'completed' || (r.total && r.held >= r.total);
+  const toRate = shownRows.filter((r) => finished(r) && !evals.some((e) => e.class_id === r.class_id && e.student_id === r.student_id));
   const isDone = (tid, sid) => done.some((d) => d.task_id === tid && d.student_id === sid);
   const toggle = async (tid, sid) => {
     if (isDone(tid, sid)) await supabase.from('task_done').delete().eq('task_id', tid).eq('student_id', sid);
@@ -133,7 +139,7 @@ function Inner() {
         <div className="tabs"><button className={!who ? 'on' : ''} onClick={() => setWho('')}>All children</button>
           {kids.map((k) => <button key={k.id} className={who === k.id ? 'on' : ''} onClick={() => setWho(k.id)}>{k.name}</button>)}</div>
       )}
-      <div className="tabs">{[['classes', 'My classes'], ['tasks', `Tasks (${shownTasks.length})`], ['notes', `Lecture notes (${shownNotes.length})`], ['news', `Announcements (${shownNews.length})`]].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="tabs">{[['classes', 'My classes'], ['tasks', `Tasks (${shownTasks.length})`], ['notes', `Lecture notes (${shownNotes.length})`], ['news', `Announcements (${shownNews.length})`], ['rate', `Rate your course${toRate.length ? ` (${toRate.length})` : ''}`]].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === 'classes' && (
         <div className="two">{shownRows.map((r) => {
@@ -171,6 +177,19 @@ function Inner() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {tab === 'rate' && (
+        <div className="stack">
+          {toRate.length === 0 && <div className="card muted">No course is waiting for your review. When a course ends, the review form appears here.</div>}
+          {toRate.map((r) => (
+            <div key={r.student_id + r.class_id}>
+              {kids.length > 1 && <div className="muted" style={{ margin: '4px 0' }}>Student: <b>{r.student_name}</b></div>}
+              <Rate cls={{ class_id: r.class_id, student_id: r.student_id, label: classLabel(r) }} onDone={load} />
+            </div>
+          ))}
+          {evals.length > 0 && toRate.length === 0 && <div className="card">Thank you. Your review reached the center.</div>}
         </div>
       )}
 

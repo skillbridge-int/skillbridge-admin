@@ -4,8 +4,40 @@ import Link from 'next/link';
 import Shell, { Kpi, useAuth } from '../../components/Shell';
 import { supabase, money, today } from '../../lib/supabase';
 import { useClassLabels } from '../../lib/labels';
+import { ALL_Q, qText, REC } from '../../lib/evalq';
 
 const ROLES = ['teacher'];
+
+function StudentReviews({ classes, L }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => {
+    (async () => {
+      const out = [];
+      for (const c of classes) { const r = await supabase.rpc('teacher_reviews', { cid: c.id }); (r.data || []).forEach((x) => out.push({ ...x, cid: c.id })); }
+      setRows(out);
+    })();
+  }, [classes]);
+  const qs = ALL_Q.filter((q) => q[0][0] === 't' || q[0][0] === 'c');
+  if (rows === null) return null;
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h2>Student reviews</h2>
+      <p className="muted" style={{ marginTop: -6 }}>Reviews from your students, shared by the center without names.</p>
+      {rows.length === 0 && <p className="muted">No reviews yet. They appear here after the center has read them.</p>}
+      {rows.map((r, i) => (
+        <div key={i} style={{ borderTop: i ? '1px solid var(--line, #e3e8ef)' : 'none', padding: '12px 0' }}>
+          <div className="muted" style={{ fontSize: 12 }}>{L(r.cid)} · {r.reviewed_on}</div>
+          <div className="chips" style={{ margin: '6px 0' }}>
+            {qs.map((q) => r.ratings[q[0]] ? <span className="chip" key={q[0]} title={qText(q, 'en')}>{qText(q, 'en').replace(/\.$/, '')}: <b>{r.ratings[q[0]]}/5</b></span> : null)}
+            {r.recommend && <span className="chip">Recommends: <b>{REC[r.recommend][0]}</b></span>}
+          </div>
+          {r.liked && <p style={{ margin: '4px 0', whiteSpace: 'pre-wrap' }}><b>Liked:</b> {r.liked}</p>}
+          {r.improve && <p style={{ margin: '4px 0', whiteSpace: 'pre-wrap' }}><b>To improve:</b> {r.improve}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function Inner() {
   const { name } = useAuth();
@@ -109,6 +141,7 @@ function Inner() {
           );
         })}
       </div>
+      <StudentReviews classes={classes} L={L} />
       {/* Earnings and payments are hidden from the teacher portal for now. */}
     </>
   );
