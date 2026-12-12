@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import Shell, { Msg, Kpi } from '../../components/Shell';
+import Shell, { Msg, Kpi, useAuth } from '../../components/Shell';
+import { markSeen } from '../../lib/notify';
 import { supabase } from '../../lib/supabase';
 import Rate from '../../components/Rate';
 import { fmtDate, fmtTime, isOverdue, openFile, SUB_STATUS, openSubmissionFile, uploadSubmissionFile } from '../../lib/posts';
@@ -85,6 +86,21 @@ function Inner() {
   const [lnotes, setLnotes] = useState([]);
   const [certs, setCerts] = useState([]);
   const [evals, setEvals] = useState([]);
+  const me = useAuth();
+  const counts = me.counts;
+  const [fresh, setFresh] = useState({ task: [], note: [], feedback: [] });
+  useEffect(() => {
+    if (!counts) return;
+    if (tab === 'tasks' && (counts.taskIds.length || counts.commentIds.length || counts.feedbackKeys.length)) {
+      setFresh((f) => ({ ...f, task: [...f.task, ...counts.taskIds], feedback: [...f.feedback, ...counts.feedbackKeys] }));
+      markSeen(me, 'task', counts.taskIds); markSeen(me, 'comment', counts.commentIds); markSeen(me, 'feedback', counts.feedbackKeys);
+    }
+    if (tab === 'notes' && counts.noteIds.length) {
+      setFresh((f) => ({ ...f, note: [...f.note, ...counts.noteIds] }));
+      markSeen(me, 'note', counts.noteIds);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, counts]);
   const [who, setWho] = useState('');     // student id filter
   const [loaded, setLoaded] = useState(false);
 
@@ -139,7 +155,7 @@ function Inner() {
         <div className="tabs"><button className={!who ? 'on' : ''} onClick={() => setWho('')}>All children</button>
           {kids.map((k) => <button key={k.id} className={who === k.id ? 'on' : ''} onClick={() => setWho(k.id)}>{k.name}</button>)}</div>
       )}
-      <div className="tabs">{[['classes', 'My classes'], ['tasks', `Tasks (${shownTasks.length})`], ['notes', `Lecture notes (${shownNotes.length})`], ['news', `Announcements (${shownNews.length})`], ['rate', `Rate your course${toRate.length ? ` (${toRate.length})` : ''}`]].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="tabs">{[['classes', 'My classes'], ['tasks', `Tasks (${shownTasks.length})`, counts ? counts.taskIds.length + counts.commentIds.length + counts.feedbackKeys.length : 0], ['notes', `Lecture notes (${shownNotes.length})`, counts ? counts.noteIds.length : 0], ['news', `Announcements (${shownNews.length})`], ['rate', `Rate your course${toRate.length ? ` (${toRate.length})` : ''}`]].map(([k, l, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{n > 0 && tab !== k && <i className="navbadge" style={{ marginInlineStart: 6 }}>{n}</i>}</button>)}</div>
 
       {tab === 'classes' && (
         <div className="two">{shownRows.map((r) => {
@@ -166,7 +182,7 @@ function Inner() {
           {shownNotes.map((n) => (
             <div className="card" key={n.id}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0 }}>{n.title}</h3>
+                <h3 style={{ margin: 0 }}>{n.title}{fresh.note.includes(String(n.id)) && <span className="ackflag" style={{ marginInlineStart: 8 }}>New</span>}</h3>
                 {n.for_date && <span className="pill active">For {fmtDate(n.for_date)}</span>}
               </div>
               <div className="muted">{labelOf[n.class_id]} · {n.author_name} · {fmtDate(n.created_at)}</div>
@@ -201,7 +217,7 @@ function Inner() {
             return (
               <div className="card" key={t.id}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                  <h3 style={{ margin: 0 }}>{t.title}</h3>
+                  <h3 style={{ margin: 0 }}>{t.title}{fresh.task.includes(String(t.id)) && <span className="ackflag" style={{ marginInlineStart: 8 }}>New</span>}{mine.some((r) => fresh.feedback.includes(t.id + '|' + r.student_id)) && <span className="ackflag" style={{ marginInlineStart: 8 }}>Teacher feedback</span>}</h3>
                   {t.due_date && <span className={`pill ${isOverdue(t.due_date) && !mine.every((r) => isDone(t.id, r.student_id)) ? 'unpaid' : 'active'}`}>Due {fmtDate(t.due_date)}</span>}
                 </div>
                 <div className="muted">{labelOf[t.class_id]} · posted by {t.author_name} · {fmtDate(t.created_at)}</div>

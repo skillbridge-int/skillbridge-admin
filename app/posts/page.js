@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Shell, { Msg, useAuth } from '../../components/Shell';
 import { supabase } from '../../lib/supabase';
 import { useClassLabels } from '../../lib/labels';
+import { markSeen } from '../../lib/notify';
 import { fmtDate, fmtTime, isOverdue, openFile, uploadTaskFile, SUB_STATUS, openSubmissionFile } from '../../lib/posts';
 
 const ROLES = ['admin', 'coordinator', 'teacher'];
@@ -105,6 +106,12 @@ function Inner() {
   }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { const q = new URLSearchParams(window.location.search).get('task'); if (q) setOpenT(Number(q)); }, []);
+  useEffect(() => {
+    if (!openT) return;
+    const ids = comments.filter((c) => c.task_id === openT && c.author_id !== me.id).map((c) => c.id);
+    if (ids.length) markSeen(me, 'comment', ids);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openT, comments]);
   useEffect(() => { if (classes.length === 1) setCid(classes[0].id); }, [classes]);
 
   const addTask = async (e) => {

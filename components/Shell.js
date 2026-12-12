@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase, BASE, ROLE_LABEL, VERSION } from '../lib/supabase';
+import { loadCounts } from '../lib/notify';
 
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
@@ -80,6 +81,21 @@ export default function Shell({ title, subtitle, roles, children }) {
   const [auth, setAuth] = useState(null);       // { role, name, teacherId, email }
   const [state, setState] = useState('checking'); // checking | ok | denied
   const [unread, setUnread] = useState(0);
+  const [counts, setCounts] = useState(null);
+  useEffect(() => {
+    if (!auth) return undefined;
+    const run = () => loadCounts(auth).then(setCounts).catch(() => {});
+    run();
+    window.addEventListener('sb:refresh', run);
+    return () => window.removeEventListener('sb:refresh', run);
+  }, [auth]);
+  const badgeFor = (href) => {
+    if (!auth) return 0;
+    if (href === '/parent') return unread + (counts ? counts.parentTotal : 0);
+    if (href === '/posts') return unread + (counts ? counts.teacherTotal : 0);
+    if (href === '/reviews') return counts ? counts.reviews : 0;
+    return 0;
+  };
 
   useEffect(() => {
     (async () => {
@@ -105,7 +121,7 @@ export default function Shell({ title, subtitle, roles, children }) {
   const isActive = (href) => (href === '/' ? path === '/' : path.startsWith(href));
 
   return (
-    <Ctx.Provider value={auth}>
+    <Ctx.Provider value={{ ...auth, counts }}>
       <div className="layout">
         <aside className="side">
           <div className="brand">
@@ -114,7 +130,7 @@ export default function Shell({ title, subtitle, roles, children }) {
           </div>
           <nav>
             {nav.map(([href, label, icon]) => (
-              <Link key={href} href={href} className={isActive(href) ? 'active' : ''}><Icon name={icon} /><span>{label}</span>{unread > 0 && (href === '/posts' || href === '/parent') && <i className="navbadge">{unread}</i>}</Link>
+              <Link key={href} href={href} className={isActive(href) ? 'active' : ''}><Icon name={icon} /><span>{label}</span>{badgeFor(href) > 0 && <i className="navbadge">{badgeFor(href)}</i>}</Link>
             ))}
           </nav>
           <div className="who">
