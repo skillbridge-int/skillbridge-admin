@@ -121,7 +121,7 @@ export default function Shell({ title, subtitle, roles, children }) {
   const isActive = (href) => (href === '/' ? path === '/' : path.startsWith(href));
 
   return (
-    <Ctx.Provider value={{ ...auth, counts }}>
+    <Ctx.Provider value={{ ...auth, counts, unread }}>
       <div className="layout">
         <aside className="side">
           <div className="brand">

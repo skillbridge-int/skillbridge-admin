@@ -155,7 +155,7 @@ function Inner() {
         <div className="tabs"><button className={!who ? 'on' : ''} onClick={() => setWho('')}>All children</button>
           {kids.map((k) => <button key={k.id} className={who === k.id ? 'on' : ''} onClick={() => setWho(k.id)}>{k.name}</button>)}</div>
       )}
-      <div className="tabs">{[['classes', 'My classes'], ['tasks', `Tasks (${shownTasks.length})`, counts ? counts.taskIds.length + counts.commentIds.length + counts.feedbackKeys.length : 0], ['notes', `Lecture notes (${shownNotes.length})`, counts ? counts.noteIds.length : 0], ['news', `Announcements (${shownNews.length})`], ['rate', `Rate your course${toRate.length ? ` (${toRate.length})` : ''}`]].map(([k, l, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{n > 0 && tab !== k && <i className="navbadge" style={{ marginInlineStart: 6 }}>{n}</i>}</button>)}</div>
+      <div className="tabs">{[['classes', 'My classes', 0], ['tasks', 'Tasks', counts ? counts.taskIds.length + counts.commentIds.length + counts.feedbackKeys.length : 0], ['notes', 'Lecture notes', counts ? counts.noteIds.length : 0], ['news', 'Announcements', me.unread || 0], ['rate', 'Rate your course', toRate.length]].map(([k, l, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{n > 0 && <i className="navbadge" style={{ marginInlineStart: 6 }}>{n}</i>}</button>)}</div>
 
       {tab === 'classes' && (
         <div className="two">{shownRows.map((r) => {
