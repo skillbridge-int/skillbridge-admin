@@ -2,7 +2,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Shell, { Msg, Kpi, useAuth } from '../../components/Shell';
 import { markSeen } from '../../lib/notify';
-import { supabase } from '../../lib/supabase';
+import { supabase, BASE } from '../../lib/supabase';
 import Rate from '../../components/Rate';
 import { fmtDate, fmtTime, isOverdue, openFile, SUB_STATUS, openSubmissionFile, uploadSubmissionFile } from '../../lib/posts';
 
@@ -86,14 +86,19 @@ function Inner() {
   const [lnotes, setLnotes] = useState([]);
   const [certs, setCerts] = useState([]);
   const [evals, setEvals] = useState([]);
+  const [reports, setReports] = useState([]);
   const me = useAuth();
   const counts = me.counts;
-  const [fresh, setFresh] = useState({ task: [], note: [], feedback: [] });
+  const [fresh, setFresh] = useState({ task: [], note: [], feedback: [], report: [] });
   useEffect(() => {
     if (!counts) return;
     if (tab === 'tasks' && (counts.taskIds.length || counts.commentIds.length || counts.feedbackKeys.length)) {
       setFresh((f) => ({ ...f, task: [...f.task, ...counts.taskIds], feedback: [...f.feedback, ...counts.feedbackKeys] }));
       markSeen(me, 'task', counts.taskIds); markSeen(me, 'comment', counts.commentIds); markSeen(me, 'feedback', counts.feedbackKeys);
+    }
+    if (tab === 'reports' && counts.reportIds.length) {
+      setFresh((f) => ({ ...f, report: [...f.report, ...counts.reportIds] }));
+      markSeen(me, 'report', counts.reportIds);
     }
     if (tab === 'notes' && counts.noteIds.length) {
       setFresh((f) => ({ ...f, note: [...f.note, ...counts.noteIds] }));
@@ -105,7 +110,7 @@ function Inner() {
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
-    const [o, t, a, d, c, ce, sb, ln, ev] = await Promise.all([
+    const [o, t, a, d, c, ce, sb, ln, ev, rpt] = await Promise.all([
       supabase.rpc('family_overview'),
       supabase.from('tasks').select('*').order('created_at', { ascending: false }),
       supabase.from('announcements').select('*').order('created_at', { ascending: false }),
@@ -115,7 +120,9 @@ function Inner() {
       supabase.from('task_submissions').select('*'),
       supabase.from('class_notes').select('*').order('created_at', { ascending: false }),
       supabase.from('evaluations').select('class_id,student_id'),
+      supabase.from('student_reports').select('*').order('published_at', { ascending: false }),
     ]);
+    setReports(rpt.data || []);
     setEvals(ev.data || []);
     setSubs(sb.data || []); setLnotes(ln.data || []);
     setCerts(ce.data || []);
@@ -155,7 +162,7 @@ function Inner() {
         <div className="tabs"><button className={!who ? 'on' : ''} onClick={() => setWho('')}>All children</button>
           {kids.map((k) => <button key={k.id} className={who === k.id ? 'on' : ''} onClick={() => setWho(k.id)}>{k.name}</button>)}</div>
       )}
-      <div className="tabs">{[['classes', 'My classes', 0], ['tasks', 'Tasks', counts ? counts.taskIds.length + counts.commentIds.length + counts.feedbackKeys.length : 0], ['notes', 'Lecture notes', counts ? counts.noteIds.length : 0], ['news', 'Announcements', me.unread || 0], ['rate', 'Rate your course', toRate.length]].map(([k, l, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{n > 0 && <i className="navbadge" style={{ marginInlineStart: 6 }}>{n}</i>}</button>)}</div>
+      <div className="tabs">{[['classes', 'My classes', 0], ['tasks', 'Tasks', counts ? counts.taskIds.length + counts.commentIds.length + counts.feedbackKeys.length : 0], ['notes', 'Lecture notes', counts ? counts.noteIds.length : 0], ['reports', 'My reports', counts ? counts.reportIds.length : 0], ['news', 'Announcements', me.unread || 0], ['rate', 'Rate your course', toRate.length]].map(([k, l, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{n > 0 && <i className="navbadge" style={{ marginInlineStart: 6 }}>{n}</i>}</button>)}</div>
 
       {tab === 'classes' && (
         <div className="two">{shownRows.map((r) => {
@@ -174,6 +181,23 @@ function Inner() {
             </div>
           );
         })}</div>
+      )}
+
+      {tab === 'reports' && (
+        <div className="stack">
+          {reports.filter((x) => myClassIds.has(x.class_id)).length === 0 && <div className="card muted">No report yet. Your teacher publishes it at the end of the course.</div>}
+          {reports.filter((x) => myClassIds.has(x.class_id)).map((x) => (
+            <div className="card" key={x.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <h3 style={{ margin: 0 }}>{labelOf[x.class_id]}{fresh.report.includes(String(x.id)) && <span className="ackflag" style={{ marginInlineStart: 8 }}>New</span>}</h3>
+                {x.level_reached && <span className="pill active">Level {x.level_reached}</span>}
+              </div>
+              <div className="muted">{x.author_name} · {fmtDate(x.published_at)}</div>
+              {x.comment && <p style={{ whiteSpace: 'pre-wrap' }} dir="auto">{x.comment}</p>}
+              <p><a href={`${BASE}/report/?id=${x.id}`}><button type="button" className="small">Open the full report</button></a></p>
+            </div>
+          ))}
+        </div>
       )}
 
       {tab === 'notes' && (
