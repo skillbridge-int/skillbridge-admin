@@ -190,7 +190,7 @@ function Inner() {
             <div className="card" key={x.id}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                 <h3 style={{ margin: 0 }}>{labelOf[x.class_id]}{fresh.report.includes(String(x.id)) && <span className="ackflag" style={{ marginInlineStart: 8 }}>New</span>}</h3>
-                {x.level_reached && <span className="pill active">Level {x.level_reached}</span>}
+                {x.outcome && <span className="pill active">{{ achieved: 'Level achieved', partial: 'Level partly achieved', not_yet: 'Level not yet achieved' }[x.outcome]}</span>}
               </div>
               <div className="muted">{x.author_name} · {fmtDate(x.published_at)}</div>
               {x.comment && <p style={{ whiteSpace: 'pre-wrap' }} dir="auto">{x.comment}</p>}

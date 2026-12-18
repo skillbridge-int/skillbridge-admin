@@ -4,7 +4,7 @@ import Shell from '../../components/Shell';
 import { supabase, BASE } from '../../lib/supabase';
 import { useClassLabels } from '../../lib/labels';
 import { FONTS_URL } from '../../lib/certcss';
-import { SCALE, CRITERIA, NEXT } from '../../lib/reportq';
+import { SCALE, CRITERIA, NEXT, OUTCOME } from '../../lib/reportq';
 
 const ROLES = ['admin', 'coordinator', 'teacher', 'parent'];
 const CSS = `
@@ -21,13 +21,13 @@ const CSS = `
 .rp td{padding:6px 4px;border-bottom:1px solid #e6ebf2;vertical-align:middle}
 .rp .bar{display:flex;gap:3px;justify-content:flex-end}.rp .bar i{width:26px;height:9px;border-radius:2px;background:#dbe3ee;display:block}
 .rp .bar i.on{background:#0a2a5e}
-.rp .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:0}.wm img{width:120mm;opacity:.09}.rp>*:not(.wm){position:relative;z-index:1}
+.rp .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:0}.wm img{width:120mm;opacity:.15}.rp>*:not(.wm){position:relative;z-index:1}
 .lv{font-size:22px;font-weight:700;color:#0a2a5e;font-family:'Libre Caslon Text',serif}
 .rp h3{font-size:13px;margin:14px 0 3px;color:#0a2a5e}
 .rp p{margin:2px 0;white-space:pre-wrap;font-size:13px;line-height:1.5}
 .rp .sig{margin-top:22px;display:flex;justify-content:space-between;font-size:12px}.rp .sig div{border-top:1px solid #1b2b44;padding-top:4px;min-width:55mm;text-align:center}
 @page{size:A4;margin:0}
-@media print{.wm img{opacity:.09;-webkit-print-color-adjust:exact;print-color-adjust:exact}.side,.pagehead,.noprint{display:none!important}body,.main,main{background:#fff!important;padding:0!important;margin:0!important}.rp{border:none;margin:0}}
+@media print{.wm img{opacity:.15;-webkit-print-color-adjust:exact;print-color-adjust:exact}.side,.pagehead,.noprint{display:none!important}body,.main,main{background:#fff!important;padding:0!important;margin:0!important}.rp{border:none;margin:0}}
 `;
 
 function Inner() {
@@ -55,7 +55,7 @@ function Inner() {
       <style>{CSS}</style>
       <p className="noprint"><button onClick={() => window.print()}>Print or save as PDF</button></p>
       <div className="rp">
-        <div className="wm"><img src={`${BASE}/logo-cert.png`} alt="" /></div>
+        <div className="wm"><img src={`${BASE}/logo-report.png`} alt="" /></div>
         <div className="top">
           <div><h1>Student Progress Report</h1><div className="ar" dir="rtl" style={{ fontSize: 17, fontWeight: 700 }}>تقرير تقدم الطالب</div></div>
           <div style={{ textAlign: 'right' }}><div className="brand">SkillBridge International</div><div className="ar brand" dir="rtl">جسر المهارة الدولية</div></div>
@@ -73,7 +73,12 @@ function Inner() {
             <span>Corrected · المصحّحة: <b>{F.tasks_corrected}</b></span>
           </div>
         )}
-        {r.level_reached && <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: '4px 0 10px' }}><span style={{ fontSize: 12 }}>Level · المستوى</span><span className="lv">{r.level_reached}</span></div>}
+        {r.template === 'conversation'
+          ? <div style={{ margin: '4px 0 10px', fontSize: 13 }}>Conversation course, no level awarded · <span className="ar" dir="rtl">دورة محادثة، لا يُمنح فيها مستوى</span></div>
+          : <div style={{ margin: '4px 0 12px', display: 'flex', gap: 28, flexWrap: 'wrap', alignItems: 'baseline' }}>
+              {r.level_reached && <div><span style={{ fontSize: 12 }}>Level studied · المستوى الدراسي</span><div className="lv">{r.level_reached}</div></div>}
+              {r.outcome && <div><span style={{ fontSize: 12 }}>Outcome · النتيجة</span><div style={{ fontWeight: 700, fontSize: 15 }}>{OUTCOME[r.outcome][0]} <span className="ar" dir="rtl">· {OUTCOME[r.outcome][1]}</span></div></div>}
+            </div>}
         <table><tbody>
           {CRITERIA[r.template].map((c) => {
             const v = r.ratings[c[0]] || 0;
@@ -88,7 +93,7 @@ function Inner() {
         </tbody></table>
         {r.strengths && <><h3>Strengths · نقاط القوة</h3><p dir="auto">{r.strengths}</p></>}
         {r.improve && <><h3>Areas to improve · ما يحتاج إلى تحسين</h3><p dir="auto">{r.improve}</p></>}
-        {r.next_step && <><h3>Recommended next step · الخطوة التالية</h3><p>{NEXT[r.next_step][0]}<br /><span className="ar" dir="rtl">{NEXT[r.next_step][1]}</span></p></>}
+        {r.next_step && <><h3>Recommended next step · الخطوة التالية</h3><p>{NEXT[r.next_step][0]}{r.next_step === 'extend' && r.extension_sessions ? ` (${r.extension_sessions})` : ''}<br /><span className="ar" dir="rtl">{NEXT[r.next_step][1]}</span></p></>}
         {r.comment && <><h3>Teacher's comment · تعليق المعلم</h3><p dir="auto">{r.comment}</p></>}
         <div className="sig"><div>Teacher · المعلم<br />{r.author_name}</div><div>SkillBridge International</div></div>
       </div>

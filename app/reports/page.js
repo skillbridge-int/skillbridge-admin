@@ -5,13 +5,17 @@ import Shell, { Msg } from '../../components/Shell';
 import { supabase } from '../../lib/supabase';
 import { useClassLabels } from '../../lib/labels';
 import { fmtDate } from '../../lib/posts';
-import { SCALE, CRITERIA, TEMPLATES, NEXT, templateFor, isFinished } from '../../lib/reportq';
+import { SCALE, CRITERIA, TEMPLATES, NEXT, OUTCOME, templateFor, isFinished } from '../../lib/reportq';
 
 const ROLES = ['teacher', 'admin'];
 
 function Editor({ cls, student, report, isAdmin, label, onClose, reload }) {
-  const [t, setT] = useState(report?.template || templateFor(cls.course_name));
+  const [t, setT] = useState(report?.template || templateFor(cls.course_name, cls.course_type));
   const [r, setR] = useState(report?.ratings || {});
+  const [outcome, setOutcome] = useState(report?.outcome || '');
+  const [extN, setExtN] = useState(report?.extension_sessions || '');
+  const [extSt, setExtSt] = useState(report?.extension_status || 'requested');
+  const conv = cls.course_type === 'conversation';
   const [adminNote, setAdminNote] = useState(report?.admin_note || '');
   const [strengths, setStrengths] = useState(report?.strengths || '');
   const [improve, setImprove] = useState(report?.improve || '');
@@ -30,13 +34,15 @@ function Editor({ cls, student, report, isAdmin, label, onClose, reload }) {
     if (status === 'published' || status === 'submitted') {
       const missing = CRITERIA[t].filter((c) => !r[c[0]]);
       if (missing.length) return setMsg({ type: 'err', text: `Rate every skill first. Missing: ${missing.map((m) => m[1]).join(', ')}.` });
+      if (!conv && !outcome) return setMsg({ type: 'err', text: 'Choose the level outcome.' });
+      if (next === 'extend' && !extN) return setMsg({ type: 'err', text: 'Enter how many extra sessions are recommended.' });
       if (!next) return setMsg({ type: 'err', text: 'Choose the recommended next step.' });
       if (isAdmin && !confirm(`Publish this report for ${student.name}? The student will see it.`)) return;
       if (!isAdmin && !confirm(`Send this report for ${student.name} to the administration for review? You will not be able to edit it unless it is returned to you.`)) return;
     }
     setBusy(true);
     const target = status === 'published' && !isAdmin ? 'submitted' : status;
-    const row = { class_id: cls.id, student_id: student.id, template: t, ratings: r, strengths: strengths.trim() || null, improve: improve.trim() || null, next_step: next || null, comment: comment.trim() || null, facts: facts || {}, status: target, ...(isAdmin ? { admin_note: adminNote.trim() || null } : {}) };
+    const row = { class_id: cls.id, student_id: student.id, template: t, ratings: r, strengths: strengths.trim() || null, improve: improve.trim() || null, next_step: next || null, comment: comment.trim() || null, outcome: conv ? null : outcome || null, extension_sessions: next === 'extend' ? Number(extN) || null : null, ...(isAdmin && next === 'extend' ? { extension_status: extSt } : {}), facts: facts || {}, status: target, ...(isAdmin ? { admin_note: adminNote.trim() || null } : {}) };
     const q = report ? supabase.from('student_reports').update(row).eq('id', report.id) : supabase.from('student_reports').insert(row);
     const { error } = await q;
     setBusy(false);
@@ -58,7 +64,7 @@ function Editor({ cls, student, report, isAdmin, label, onClose, reload }) {
         <button className="small ghost" onClick={onClose}>Close</button>
       </div>
       <div className="muted">{label}</div>
-      {cls.level && <div className="muted" style={{ marginTop: 6 }}>Level of enrollment: <b>{cls.level}</b></div>}
+      {cls.level && !conv && <div className="muted" style={{ marginTop: 6 }}>Level studied: <b>{cls.level}</b></div>}
       {!isAdmin && report?.admin_note && report.status === 'draft' && <div className="card" style={{ background: '#fff7e6' }}><b>Returned by the administration:</b><p style={{ whiteSpace: 'pre-wrap' }} dir="auto">{report.admin_note}</p></div>}
       {F && (
         <div className="chips" style={{ margin: '10px 0' }}>
@@ -69,7 +75,7 @@ function Editor({ cls, student, report, isAdmin, label, onClose, reload }) {
           <span className="chip">Corrected <b>{F.tasks_corrected}</b></span>
         </div>
       )}
-      {!ro && <label>Report type / نوع التقرير<select value={t} onChange={(e) => { setT(e.target.value); setR({}); }}>{Object.entries(TEMPLATES).map(([k, v]) => <option key={k} value={k}>{v[0]} / {v[1]}</option>)}</select></label>}
+      {!ro && !conv && <label>Report type / نوع التقرير<select value={t} onChange={(e) => { setT(e.target.value); setR({}); }}>{Object.entries(TEMPLATES).filter(([k]) => k !== 'conversation').map(([k, v]) => <option key={k} value={k}>{v[0]} / {v[1]}</option>)}</select></label>}
       <h4 style={{ margin: '14px 0 4px' }}>Skills / المهارات</h4>
       {CRITERIA[t].map((c) => (
         <div key={c[0]} style={{ margin: '10px 0' }}>
@@ -79,9 +85,18 @@ function Editor({ cls, student, report, isAdmin, label, onClose, reload }) {
           </div>
         </div>
       ))}
+      {conv ? <p className="muted" style={{ marginTop: 10 }}>Conversation course: no level is awarded. The report describes speaking and listening ability only.</p> : (
+        <label style={{ marginTop: 10 }}>Level outcome{cls.level ? ` (${cls.level})` : ''} / نتيجة المستوى<select disabled={ro} value={outcome} onChange={(e) => { setOutcome(e.target.value); if (e.target.value !== 'achieved' && next === 'continue') setNext(''); }}><option value="">Choose…</option>{Object.entries(OUTCOME).map(([k, v]) => <option key={k} value={k}>{v[0]} / {v[1]}</option>)}</select></label>
+      )}
       <label style={{ marginTop: 10 }}>Strengths / نقاط القوة<textarea rows={3} dir="auto" disabled={ro} value={strengths} onChange={(e) => setStrengths(e.target.value)} /></label>
       <label style={{ marginTop: 10 }}>Areas to improve / ما يحتاج إلى تحسين<textarea rows={3} dir="auto" disabled={ro} value={improve} onChange={(e) => setImprove(e.target.value)} /></label>
-      <label style={{ marginTop: 10 }}>Recommended next step / الخطوة التالية المقترحة<select disabled={ro} value={next} onChange={(e) => setNext(e.target.value)}><option value="">Choose…</option>{Object.entries(NEXT).map(([k, v]) => <option key={k} value={k}>{v[0]} / {v[1]}</option>)}</select></label>
+      <label style={{ marginTop: 10 }}>Recommended next step / الخطوة التالية المقترحة<select disabled={ro} value={next} onChange={(e) => setNext(e.target.value)}><option value="">Choose…</option>{Object.entries(NEXT).filter(([k]) => k !== 'practice' && !(k === 'continue' && (outcome === 'partial' || outcome === 'not_yet'))).map(([k, v]) => <option key={k} value={k}>{v[0]} / {v[1]}</option>)}</select></label>
+      {next === 'extend' && (
+        <div className="card" style={{ background: '#f4f8ff' }}>
+          <label>Extra sessions recommended / عدد الحصص الإضافية<input type="number" min="1" max="60" disabled={ro} value={extN} onChange={(e) => setExtN(e.target.value)} /></label>
+          {isAdmin ? <label style={{ marginTop: 8 }}>Extension decision / قرار التمديد<select value={extSt} onChange={(e) => setExtSt(e.target.value)}><option value="requested">Waiting for your decision</option><option value="approved">Approved</option><option value="declined">Declined</option></select></label> : <p className="muted">The extension goes to the administration for approval.</p>}
+        </div>
+      )}
       <label style={{ marginTop: 10 }}>Teacher's comment / تعليق المعلم<textarea rows={3} dir="auto" disabled={ro} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="A few sentences about this student" /></label>
       {isAdmin && (submitted || locked === false) && report && report.status !== 'draft' && <label style={{ marginTop: 10 }}>Note to the teacher (needed only to send it back) / ملاحظة للمعلم<textarea rows={2} dir="auto" value={adminNote} onChange={(e) => setAdminNote(e.target.value)} /></label>}
       <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -111,13 +126,13 @@ function Inner() {
   const loadClasses = useCallback(async () => {
     const [c, k, s, me] = await Promise.all([
       supabase.from('classes').select('id,status,course_id').order('id'),
-      supabase.from('courses').select('id,name,level,total_sessions'),
+      supabase.from('courses').select('id,name,level,total_sessions,course_type'),
       supabase.from('sessions').select('class_id').eq('status', 'held'),
       supabase.rpc('is_admin'),
     ]);
     const kc = Object.fromEntries((k.data || []).map((x) => [x.id, x]));
     const held = {}; (s.data || []).forEach((x) => { held[x.class_id] = (held[x.class_id] || 0) + 1; });
-    setClasses((c.data || []).map((x) => ({ ...x, course_name: (kc[x.course_id] || {}).name, level: (kc[x.course_id] || {}).level || (((kc[x.course_id] || {}).name || '').match(/[ABC][12](–[ABC][12])?|Beginner|Intermediate|Advanced|Elementary/) || [''])[0], total: (kc[x.course_id] || {}).total_sessions, held: held[x.id] || 0 })));
+    setClasses((c.data || []).map((x) => ({ ...x, course_name: (kc[x.course_id] || {}).name, course_type: (kc[x.course_id] || {}).course_type, level: (kc[x.course_id] || {}).level || (((kc[x.course_id] || {}).name || '').match(/[ABC][12](–[ABC][12])?|Beginner|Intermediate|Advanced|Elementary/) || [''])[0], total: (kc[x.course_id] || {}).total_sessions, held: held[x.id] || 0 })));
     setIsAdmin(!!me.data);
   }, []);
   useEffect(() => { loadClasses(); }, [loadClasses]);

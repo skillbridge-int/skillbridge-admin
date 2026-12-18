@@ -143,6 +143,10 @@ function Inner() {
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
           <Field label="Course name (English, as used in the system)" value={r.name} onChange={(v) => set(r.id, 'name', v)} />
           <Field label="Level (English), e.g. B1" value={r.level} onChange={(v) => set(r.id, 'level', v)} />
+          <label style={{ display: 'grid', gap: 4 }}>Course type (decides what the student report says)
+            <select value={r.course_type || 'level'} onChange={(e) => set(r.id, 'course_type', e.target.value)}>
+              <option value="level">Level course (grammar, reading, writing… a level is awarded)</option>
+              <option value="conversation">Conversation course (no level awarded)</option></select></label>
           <Field label="Course price in LYD (what students pay in the system)" type="number" value={r.total_price} onChange={(v) => set(r.id, 'total_price', v === '' ? 0 : Number(v))} />
           <Field label="Number of sessions" type="number" value={r.total_sessions} onChange={(v) => set(r.id, 'total_sessions', v === '' ? 1 : Number(v))} />
           <Field label="Minutes per session" type="number" value={r.session_minutes} onChange={(v) => set(r.id, 'session_minutes', v === '' ? 60 : Number(v))} />
@@ -161,7 +165,7 @@ function Inner() {
           <Field label="Summary (English)" value={r.summary_en} onChange={(v) => set(r.id, 'summary_en', v)} area />
           <Field label="Summary (Arabic)" value={r.summary_ar} onChange={(v) => set(r.id, 'summary_ar', v)} area />
           <label>Picture (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'image_path', 'site-media', 5242880, e.target.files[0])} /></label>
-          <button disabled={busy} onClick={() => save(r, ['name', 'level', 'total_price', 'total_sessions', 'session_minutes', 'published', 'show_price', 'web_price', 'web_currency', 'teacher_type', 'title_ar', 'level_ar', 'summary_en', 'summary_ar', 'image_path'])}>Save</button></>}
+          <button disabled={busy} onClick={() => save(r, ['name', 'level', 'course_type', 'total_price', 'total_sessions', 'session_minutes', 'published', 'show_price', 'web_price', 'web_currency', 'teacher_type', 'title_ar', 'level_ar', 'summary_en', 'summary_ar', 'image_path'])}>Save</button></>}
         {tab === 'Teachers' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
           <Field label="Name (Arabic)" value={r.name_ar} onChange={(v) => set(r.id, 'name_ar', v)} />
