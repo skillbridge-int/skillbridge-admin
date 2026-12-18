@@ -5,14 +5,14 @@ import Shell, { Msg } from '../../components/Shell';
 import { supabase } from '../../lib/supabase';
 import { useClassLabels } from '../../lib/labels';
 import { fmtDate } from '../../lib/posts';
-import { SCALE, CRITERIA, TEMPLATES, LEVELS, NEXT, templateFor, isFinished } from '../../lib/reportq';
+import { SCALE, CRITERIA, TEMPLATES, NEXT, templateFor, isFinished } from '../../lib/reportq';
 
 const ROLES = ['teacher', 'admin'];
 
 function Editor({ cls, student, report, isAdmin, label, onClose, reload }) {
   const [t, setT] = useState(report?.template || templateFor(cls.course_name));
   const [r, setR] = useState(report?.ratings || {});
-  const [level, setLevel] = useState(report?.level_reached || '');
+  const [adminNote, setAdminNote] = useState(report?.admin_note || '');
   const [strengths, setStrengths] = useState(report?.strengths || '');
   const [improve, setImprove] = useState(report?.improve || '');
   const [next, setNext] = useState(report?.next_step || '');
@@ -21,27 +21,33 @@ function Editor({ cls, student, report, isAdmin, label, onClose, reload }) {
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const locked = report?.status === 'published';
-  const ro = locked;
+  const submitted = report?.status === 'submitted';
+  const ro = locked || (submitted && !isAdmin);
   useEffect(() => { if (!locked) supabase.rpc('report_facts', { cid: cls.id, sid: student.id }).then((x) => x.data && setFacts(x.data)); }, [cls.id, student.id, locked]);
 
   const save = async (status) => {
     setMsg(null);
-    if (status === 'published') {
+    if (status === 'published' || status === 'submitted') {
       const missing = CRITERIA[t].filter((c) => !r[c[0]]);
       if (missing.length) return setMsg({ type: 'err', text: `Rate every skill first. Missing: ${missing.map((m) => m[1]).join(', ')}.` });
-      if (t === 'language' && !level) return setMsg({ type: 'err', text: 'Choose the level reached.' });
       if (!next) return setMsg({ type: 'err', text: 'Choose the recommended next step.' });
-      if (!confirm(`Publish this report for ${student.name}? The student will see it, and you will not be able to edit it afterwards.`)) return;
+      if (isAdmin && !confirm(`Publish this report for ${student.name}? The student will see it.`)) return;
+      if (!isAdmin && !confirm(`Send this report for ${student.name} to the administration for review? You will not be able to edit it unless it is returned to you.`)) return;
     }
     setBusy(true);
-    const row = { class_id: cls.id, student_id: student.id, template: t, ratings: r, level_reached: t === 'language' ? level || null : null, strengths: strengths.trim() || null, improve: improve.trim() || null, next_step: next || null, comment: comment.trim() || null, facts: facts || {}, status };
+    const target = status === 'published' && !isAdmin ? 'submitted' : status;
+    const row = { class_id: cls.id, student_id: student.id, template: t, ratings: r, strengths: strengths.trim() || null, improve: improve.trim() || null, next_step: next || null, comment: comment.trim() || null, facts: facts || {}, status: target, ...(isAdmin ? { admin_note: adminNote.trim() || null } : {}) };
     const q = report ? supabase.from('student_reports').update(row).eq('id', report.id) : supabase.from('student_reports').insert(row);
     const { error } = await q;
     setBusy(false);
     if (error) return setMsg({ type: 'err', text: error.message });
     reload(); onClose();
   };
-  const unpublish = async () => { await supabase.from('student_reports').update({ status: 'draft' }).eq('id', report.id); reload(); onClose(); };
+  const sendBack = async () => {
+    if (!adminNote.trim()) return setMsg({ type: 'err', text: 'Write a short note for the teacher first (what to change).' });
+    await supabase.from('student_reports').update({ status: 'draft', admin_note: adminNote.trim() }).eq('id', report.id); reload(); onClose();
+  };
+  const unpublish = async () => { await supabase.from('student_reports').update({ status: 'draft', admin_note: null }).eq('id', report.id); reload(); onClose(); };
 
   const F = facts;
   return (
@@ -52,6 +58,8 @@ function Editor({ cls, student, report, isAdmin, label, onClose, reload }) {
         <button className="small ghost" onClick={onClose}>Close</button>
       </div>
       <div className="muted">{label}</div>
+      {cls.level && <div className="muted" style={{ marginTop: 6 }}>Level of enrollment: <b>{cls.level}</b></div>}
+      {!isAdmin && report?.admin_note && report.status === 'draft' && <div className="card" style={{ background: '#fff7e6' }}><b>Returned by the administration:</b><p style={{ whiteSpace: 'pre-wrap' }} dir="auto">{report.admin_note}</p></div>}
       {F && (
         <div className="chips" style={{ margin: '10px 0' }}>
           <span className="chip">Attended <b>{F.present}</b> of <b>{F.sessions_held}</b> sessions</span>
@@ -71,18 +79,22 @@ function Editor({ cls, student, report, isAdmin, label, onClose, reload }) {
           </div>
         </div>
       ))}
-      {t === 'language' && <label style={{ marginTop: 10 }}>Level reached (CEFR) / المستوى الذي وصل إليه<select disabled={ro} value={level} onChange={(e) => setLevel(e.target.value)}><option value="">Choose…</option>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>}
       <label style={{ marginTop: 10 }}>Strengths / نقاط القوة<textarea rows={3} dir="auto" disabled={ro} value={strengths} onChange={(e) => setStrengths(e.target.value)} /></label>
       <label style={{ marginTop: 10 }}>Areas to improve / ما يحتاج إلى تحسين<textarea rows={3} dir="auto" disabled={ro} value={improve} onChange={(e) => setImprove(e.target.value)} /></label>
       <label style={{ marginTop: 10 }}>Recommended next step / الخطوة التالية المقترحة<select disabled={ro} value={next} onChange={(e) => setNext(e.target.value)}><option value="">Choose…</option>{Object.entries(NEXT).map(([k, v]) => <option key={k} value={k}>{v[0]} / {v[1]}</option>)}</select></label>
       <label style={{ marginTop: 10 }}>Teacher's comment / تعليق المعلم<textarea rows={3} dir="auto" disabled={ro} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="A few sentences about this student" /></label>
+      {isAdmin && (submitted || locked === false) && report && report.status !== 'draft' && <label style={{ marginTop: 10 }}>Note to the teacher (needed only to send it back) / ملاحظة للمعلم<textarea rows={2} dir="auto" value={adminNote} onChange={(e) => setAdminNote(e.target.value)} /></label>}
       <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {!ro && <button className="ghost" disabled={busy} onClick={() => save('draft')}>Save draft</button>}
-        {!ro && <button disabled={busy} onClick={() => save('published')}>Publish to the student</button>}
-        {ro && <Link href={`/report/?id=${report.id}`}><button type="button">Open printable report</button></Link>}
-        {ro && isAdmin && <button className="ghost" onClick={unpublish}>Unpublish to edit</button>}
+        {!ro && !isAdmin && <button className="ghost" disabled={busy} onClick={() => save('draft')}>Save draft</button>}
+        {!ro && !isAdmin && <button disabled={busy} onClick={() => save('published')}>Send for review</button>}
+        {isAdmin && !locked && <button className="ghost" disabled={busy} onClick={() => save(report ? report.status : 'draft')}>Save changes</button>}
+        {isAdmin && !locked && <button disabled={busy} onClick={() => save('published')}>Approve and publish</button>}
+        {isAdmin && submitted && <button className="ghost" onClick={sendBack}>Send back to the teacher</button>}
+        {locked && <Link href={`/report/?id=${report.id}`}><button type="button">Open printable report</button></Link>}
+        {locked && isAdmin && <button className="ghost" onClick={unpublish}>Unpublish to edit</button>}
       </p>
-      {ro && !isAdmin && <p className="muted">Published {fmtDate(report.published_at)}. A published report is locked. Ask the administration if something must change.</p>}
+      {submitted && !isAdmin && <p className="muted">Sent for review. The administration will publish it or send it back with a note.</p>}
+      {locked && !isAdmin && <p className="muted">Published {fmtDate(report.published_at)}. A published report is locked.</p>}
     </div>
   );
 }
@@ -99,13 +111,13 @@ function Inner() {
   const loadClasses = useCallback(async () => {
     const [c, k, s, me] = await Promise.all([
       supabase.from('classes').select('id,status,course_id').order('id'),
-      supabase.from('courses').select('id,name,total_sessions'),
+      supabase.from('courses').select('id,name,level,total_sessions'),
       supabase.from('sessions').select('class_id').eq('status', 'held'),
       supabase.rpc('is_admin'),
     ]);
     const kc = Object.fromEntries((k.data || []).map((x) => [x.id, x]));
     const held = {}; (s.data || []).forEach((x) => { held[x.class_id] = (held[x.class_id] || 0) + 1; });
-    setClasses((c.data || []).map((x) => ({ ...x, course_name: (kc[x.course_id] || {}).name, total: (kc[x.course_id] || {}).total_sessions, held: held[x.id] || 0 })));
+    setClasses((c.data || []).map((x) => ({ ...x, course_name: (kc[x.course_id] || {}).name, level: (kc[x.course_id] || {}).level || (((kc[x.course_id] || {}).name || '').match(/[ABC][12](–[ABC][12])?|Beginner|Intermediate|Advanced|Elementary/) || [''])[0], total: (kc[x.course_id] || {}).total_sessions, held: held[x.id] || 0 })));
     setIsAdmin(!!me.data);
   }, []);
   useEffect(() => { loadClasses(); }, [loadClasses]);
@@ -142,8 +154,8 @@ function Inner() {
             return (
               <div key={s.id}>
                 <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <div><b>{s.name}</b> <span className={`pill ${rep?.status === 'published' ? 'completed' : rep ? 'active' : ''}`}>{rep?.status === 'published' ? 'Published' : rep ? 'Draft' : 'Not started'}</span></div>
-                  <button className="small" onClick={() => setEdit(open ? null : s.id)}>{open ? 'Close' : rep?.status === 'published' ? 'View' : rep ? 'Continue' : 'Write report'}</button>
+                  <div><b>{s.name}</b> <span className={`pill ${rep?.status === 'published' ? 'completed' : rep ? 'active' : ''}`}>{rep?.status === 'published' ? 'Published' : rep?.status === 'submitted' ? 'Waiting for review' : rep?.admin_note ? 'Returned' : rep ? 'Draft' : 'Not started'}</span></div>
+                  <button className="small" onClick={() => setEdit(open ? null : s.id)}>{open ? 'Close' : rep?.status === 'published' || (rep?.status === 'submitted' && !isAdmin) ? 'View' : rep?.status === 'submitted' ? 'Review' : rep ? 'Continue' : 'Write report'}</button>
                 </div>
                 {open && <Editor cls={cls} student={s} report={rep} isAdmin={isAdmin} label={L(cls.id)} onClose={() => setEdit(null)} reload={loadRoster} />}
               </div>

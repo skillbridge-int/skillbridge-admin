@@ -95,6 +95,7 @@ export default function Shell({ title, subtitle, roles, children }) {
     if (href === '/posts') return unread + (counts ? counts.teacherTotal : 0);
     if (href === '/reviews') return counts ? counts.reviews : 0;
     if (href === '/desk') return counts ? counts.deskTeacher : 0;
+    if (href === '/reports') return counts ? (auth.role === 'admin' ? counts.reportsPending : counts.reportsReturned) : 0;
     if (href === '/inbox') return counts ? counts.deskAdmin : 0;
     return 0;
   };

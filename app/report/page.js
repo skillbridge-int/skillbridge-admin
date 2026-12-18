@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Shell from '../../components/Shell';
-import { supabase } from '../../lib/supabase';
+import { supabase, BASE } from '../../lib/supabase';
 import { useClassLabels } from '../../lib/labels';
 import { FONTS_URL } from '../../lib/certcss';
 import { SCALE, CRITERIA, NEXT } from '../../lib/reportq';
 
 const ROLES = ['admin', 'coordinator', 'teacher', 'parent'];
 const CSS = `
-.rp{width:210mm;min-height:297mm;margin:0 auto;background:#fff;color:#1b2b44;padding:16mm 15mm;box-sizing:border-box;font-family:'Arimo','Cairo',sans-serif;border:1px solid #dfe5ee}
+.rp{position:relative;overflow:hidden;width:210mm;min-height:297mm;margin:0 auto;background:#fff;color:#1b2b44;padding:16mm 15mm;box-sizing:border-box;font-family:'Arimo','Cairo',sans-serif;border:1px solid #dfe5ee}
 .rp h1{margin:0;font-family:'Libre Caslon Text',serif;font-size:24px;color:#0a2a5e}
 .rp .ar{font-family:'Cairo',sans-serif}
 .rp .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0a2a5e;padding-bottom:10px;margin-bottom:14px}
@@ -21,12 +21,13 @@ const CSS = `
 .rp td{padding:6px 4px;border-bottom:1px solid #e6ebf2;vertical-align:middle}
 .rp .bar{display:flex;gap:3px;justify-content:flex-end}.rp .bar i{width:26px;height:9px;border-radius:2px;background:#dbe3ee;display:block}
 .rp .bar i.on{background:#0a2a5e}
-.rp .lv{font-size:30px;font-weight:700;color:#0a2a5e;font-family:'Libre Caslon Text',serif}
+.rp .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:0}.wm img{width:120mm;opacity:.09}.rp>*:not(.wm){position:relative;z-index:1}
+.lv{font-size:22px;font-weight:700;color:#0a2a5e;font-family:'Libre Caslon Text',serif}
 .rp h3{font-size:13px;margin:14px 0 3px;color:#0a2a5e}
 .rp p{margin:2px 0;white-space:pre-wrap;font-size:13px;line-height:1.5}
 .rp .sig{margin-top:22px;display:flex;justify-content:space-between;font-size:12px}.rp .sig div{border-top:1px solid #1b2b44;padding-top:4px;min-width:55mm;text-align:center}
 @page{size:A4;margin:0}
-@media print{.side,.pagehead,.noprint{display:none!important}body,.main,main{background:#fff!important;padding:0!important;margin:0!important}.rp{border:none;margin:0}}
+@media print{.wm img{opacity:.09;-webkit-print-color-adjust:exact;print-color-adjust:exact}.side,.pagehead,.noprint{display:none!important}body,.main,main{background:#fff!important;padding:0!important;margin:0!important}.rp{border:none;margin:0}}
 `;
 
 function Inner() {
@@ -54,6 +55,7 @@ function Inner() {
       <style>{CSS}</style>
       <p className="noprint"><button onClick={() => window.print()}>Print or save as PDF</button></p>
       <div className="rp">
+        <div className="wm"><img src={`${BASE}/logo-cert.png`} alt="" /></div>
         <div className="top">
           <div><h1>Student Progress Report</h1><div className="ar" dir="rtl" style={{ fontSize: 17, fontWeight: 700 }}>تقرير تقدم الطالب</div></div>
           <div style={{ textAlign: 'right' }}><div className="brand">SkillBridge International</div><div className="ar brand" dir="rtl">جسر المهارة الدولية</div></div>
@@ -71,7 +73,7 @@ function Inner() {
             <span>Corrected · المصحّحة: <b>{F.tasks_corrected}</b></span>
           </div>
         )}
-        {r.level_reached && <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: '4px 0 10px' }}><span style={{ fontSize: 12 }}>Level reached · المستوى</span><span className="lv">{r.level_reached}</span></div>}
+        {r.level_reached && <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: '4px 0 10px' }}><span style={{ fontSize: 12 }}>Level · المستوى</span><span className="lv">{r.level_reached}</span></div>}
         <table><tbody>
           {CRITERIA[r.template].map((c) => {
             const v = r.ratings[c[0]] || 0;
