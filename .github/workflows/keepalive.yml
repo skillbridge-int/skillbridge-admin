@@ -1,0 +1,21 @@
+name: Keep Supabase awake
+# Free Supabase projects are paused after about 7 days without activity.
+# This reads one public row every two days so the SkillBridge database stays active.
+on:
+  schedule:
+    - cron: '17 6 */2 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read one public row
+        run: |
+          URL="https://qschghbpkirimscnxyuv.supabase.co"
+          KEY=$(grep -o "eyJ[A-Za-z0-9._-]*" lib/supabase.js | head -1)
+          code=$(curl -s -o /tmp/out.json -w "%{http_code}" "$URL/rest/v1/public_courses?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+          echo "HTTP $code"; head -c 200 /tmp/out.json
+          test "$code" = "200"
