@@ -119,7 +119,7 @@ function Inner() {
       supabase.from('certificates').select('student_id,class_id,status,certificate_no,issued_on'),
       supabase.from('task_submissions').select('*'),
       supabase.from('class_notes').select('*').order('created_at', { ascending: false }),
-      supabase.from('evaluations').select('class_id,student_id'),
+      supabase.from('evaluations').select('id,class_id,student_id,status,lang,ratings,recommend,liked,improve,center_only,return_note'),
       supabase.from('student_reports').select('*').order('published_at', { ascending: false }),
     ]);
     setReports(rpt.data || []);
@@ -140,7 +140,9 @@ function Inner() {
   const shownNotes = lnotes.filter((n) => myClassIds.has(n.class_id));
   const shownNews = news.filter((n) => !n.class_id || myClassIds.has(n.class_id));
   const finished = (r) => r.enrollment_status === 'completed' || r.class_status === 'completed' || (r.total && r.held >= r.total);
-  const toRate = shownRows.filter((r) => finished(r) && !evals.some((e) => e.class_id === r.class_id && e.student_id === r.student_id));
+  const evalOf = (r) => evals.find((e) => e.class_id === r.class_id && e.student_id === r.student_id);
+  const toRate = shownRows.filter((r) => finished(r) && (!evalOf(r) || evalOf(r).status === 'returned'));
+  const returnedCount = evals.filter((e) => e.status === 'returned').length;
   const isDone = (tid, sid) => done.some((d) => d.task_id === tid && d.student_id === sid);
   const toggle = async (tid, sid) => {
     if (isDone(tid, sid)) await supabase.from('task_done').delete().eq('task_id', tid).eq('student_id', sid);
@@ -226,7 +228,7 @@ function Inner() {
           {toRate.map((r) => (
             <div key={r.student_id + r.class_id}>
               {kids.length > 1 && <div className="muted" style={{ margin: '4px 0' }}>Student: <b>{r.student_name}</b></div>}
-              <Rate cls={{ class_id: r.class_id, student_id: r.student_id, label: classLabel(r) }} onDone={load} />
+              <Rate key={r.class_id + r.student_id + (evalOf(r)?.status || 'new')} existing={evalOf(r)?.status === 'returned' ? evalOf(r) : undefined} cls={{ class_id: r.class_id, student_id: r.student_id, label: classLabel(r), teacher: r.teacher_name }} onDone={load} />
             </div>
           ))}
           {evals.length > 0 && toRate.length === 0 && <div className="card">Thank you. Your review reached the center.</div>}
