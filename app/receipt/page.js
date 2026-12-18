@@ -18,17 +18,18 @@ function Inner() {
       const r = await supabase.from('receipts').select('*').eq('id', id).maybeSingle();
       if (!r.data) return setErr('Receipt not found.');
       const c = await supabase.from('currencies').select('*').eq('code', r.data.currency).maybeSingle();
-      setD({ r: r.data, cur: c.data || { code: r.data.currency, name_en: '', name_ar: r.data.currency } });
+      const sg = await supabase.from('private_assets').select('data_url').eq('key', 'signature').maybeSingle();
+      setD({ sig: sg.data?.data_url || '', r: r.data, cur: c.data || { code: r.data.currency, name_en: '', name_ar: r.data.currency } });
     })().catch((e) => setErr(e.message));
   }, []);
   if (err) return <div className="card"><p>{err}</p></div>;
   if (!d) return <div className="card muted">Preparing the receipt…</div>;
-  const { r, cur } = d;
+  const { r, cur, sig } = d;
   return (
     <>
       <style>{RECEIPT_CSS}</style>
       <p className="noprint"><button onClick={() => window.print()}>Print or save as PDF</button> <span className="muted">Paper size A5, landscape, margins none, and tick “Background graphics”.</span></p>
-      <div dangerouslySetInnerHTML={{ __html: receiptHtml(r, cur, BASE) }} />
+      <div dangerouslySetInnerHTML={{ __html: receiptHtml(r, cur, BASE, sig) }} />
     </>
   );
 }
