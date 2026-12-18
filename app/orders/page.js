@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import Shell, { Msg, useAuth } from '../../components/Shell';
-import { supabase, money } from '../../lib/supabase';
+import { supabase, money, BASE } from '../../lib/supabase';
 
 const ROLES = ['admin', 'accountant'];
 const LABEL = { awaiting_payment: 'Waiting for payment', receipt_uploaded: 'Receipt received', confirmed: 'Confirmed', rejected: 'Rejected', cancelled: 'Cancelled' };
@@ -83,6 +83,7 @@ function Inner() {
           <ul>{cur.order_items.map((i) => <li key={i.id}>{i.title} × {i.qty} · {money(i.unit_price)}{cur.currency && cur.currency !== 'LYD' ? ' ' + cur.currency : ''}{i.class_id ? ` · class ${i.class_id}` : ''}</li>)}</ul>
           <p><b>Total {money(cur.total)}{cur.currency && cur.currency !== 'LYD' ? ' ' + cur.currency : ''}</b>{Number(cur.delivery_fee) ? ` (delivery ${money(cur.delivery_fee)})` : ''}</p>
           {receipt ? (receipt.pdf ? <a href={receipt.url} target="_blank" rel="noreferrer">Open receipt (PDF)</a> : <a href={receipt.url} target="_blank" rel="noreferrer"><img src={receipt.url} alt="Receipt" style={{ maxWidth: 320, borderRadius: 8, border: '1px solid #d6dfeb' }} /></a>) : <p className="muted">No receipt uploaded.</p>}
+          {cur.status === 'confirmed' && <p><button type="button" onClick={async () => { const r = await supabase.rpc('issue_order_receipt', { oid: cur.id }); if (r.error) alert(r.error.message); else window.location.href = `${BASE}/receipt/?id=${r.data}`; }}>Open or issue the receipt</button></p>}
           {cur.admin_note && <p className="muted">Note sent: {cur.admin_note}</p>}
           {isAdmin && pending && (
             <div style={{ display: 'grid', gap: 10, maxWidth: 420, marginTop: 12 }}>
