@@ -12,13 +12,16 @@ function Inner() {
   const canEdit = role === 'admin' || role === 'coordinator';
   const [rows, setRows] = useState([]);
   const [teachers, setTeachers] = useState({});
+  const [brief, setBrief] = useState({});
   const [msg, setMsg] = useState(null);
 
   const load = useCallback(async () => {
-    const [p, t] = await Promise.all([
+    const [p, t, b] = await Promise.all([
       supabase.from('v_class_progress').select('*').order('class_id'),
       supabase.from('teachers').select('id,name'),
+      supabase.from('classes').select('id,share_brief'),
     ]);
+    setBrief(Object.fromEntries((b.data || []).map((x) => [x.id, x.share_brief])));
     setRows(p.data || []);
     setTeachers(Object.fromEntries((t.data || []).map((x) => [x.id, x.name])));
   }, []);
@@ -34,12 +37,13 @@ function Inner() {
     <>
       <Msg msg={msg} />
       <div className="card"><div className="scroll"><table>
-        <thead><tr><th>Class</th><th>Teacher</th><th>Held</th><th>Remaining</th><th>Students</th>{role !== 'coordinator' && <th className="right">Price / session</th>}<th>Progress</th><th>Status</th></tr></thead>
+        <thead><tr><th>Class</th><th>Teacher</th><th>Held</th><th>Remaining</th><th>Students</th>{role !== 'coordinator' && <th className="right">Price / session</th>}<th>Progress</th>{canEdit && <th title="Lets the class teacher read the published reports of the students in this class">Class brief</th>}<th>Status</th></tr></thead>
         <tbody>{rows.map((c) => (
           <tr key={c.class_id}>
             <td>{L(c.class_id)}<div className="muted" style={{ fontSize: 11 }}>{c.class_id}</div></td><td>{teachers[c.teacher_id]}</td><td>{c.held}/{c.total}</td><td>{c.remaining}</td><td>{c.enrolled}</td>
             {role !== 'coordinator' && <td className="right">{money(c.price_per_session)}</td>}
             <td><span className="bar"><i style={{ width: `${c.progress_pct}%` }} /></span> {c.progress_pct}%</td>
+            {canEdit && <td><label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={brief[c.class_id] !== false} onChange={async (e) => { await supabase.from('classes').update({ share_brief: e.target.checked }).eq('id', c.class_id); load(); }} />{brief[c.class_id] !== false ? 'Shared' : 'Off'}</label></td>}
             <td>{canEdit
               ? <select value={c.status} onChange={(e) => setStatus(c.class_id, e.target.value)}>{['active', 'completed', 'paused', 'cancelled'].map((s) => <option key={s}>{s}</option>)}</select>
               : <span className={`pill ${c.status}`}>{c.status}</span>}</td>
