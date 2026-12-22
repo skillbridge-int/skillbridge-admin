@@ -141,11 +141,10 @@ function Inner() {
   const loadRoster = useCallback(async () => {
     if (!cid) return;
     const [e, r] = await Promise.all([
-      supabase.from('enrollments').select('student_id').eq('class_id', cid),
+      supabase.rpc('roster_of', { cid }),
       supabase.from('student_reports').select('*').eq('class_id', cid),
     ]);
-    const ids = (e.data || []).map((x) => x.student_id);
-    const st = ids.length ? await supabase.from('students').select('id,name').in('id', ids).order('name') : { data: [] };
+    const st = { data: (e.data || []).map((x) => ({ id: x.student_id, name: x.name })) };
     setRoster(st.data || []); setReports(r.data || []); setEdit(null);
   }, [cid]);
   useEffect(() => { loadRoster(); }, [loadRoster]);
