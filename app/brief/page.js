@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import Shell, { useAuth } from '../../components/Shell';
 import { supabase } from '../../lib/supabase';
 import { useClassLabels } from '../../lib/labels';
@@ -63,13 +63,17 @@ function Inner() {
   const [data, setData] = useState(undefined);
 
   useEffect(() => { supabase.from('classes').select('id,status,share_brief').order('id').then((r) => { const rows = (r.data || []).filter((c) => c.status !== 'cancelled'); setClasses(rows); if (rows.length) setCid((x) => x || rows[0].id); }); }, []);
+  // `me` is a new object on every Shell render, so depend only on its id; and mark a class as seen once
+  // per visit (marking triggers a Shell refresh, which would otherwise reload this page in a loop).
+  const myId = me ? me.id : null;
+  const seenRef = useRef({});
   const load = useCallback(async () => {
     if (!cid) return;
     setData(undefined);
     const r = await supabase.rpc('class_brief', { cid });
     setData(r.data || null);
-    if (me && r.data) markSeen(me, 'brief', [cid]);
-  }, [cid, me]);
+    if (myId && r.data && !seenRef.current[cid]) { seenRef.current[cid] = true; markSeen({ id: myId }, 'brief', [cid]); }
+  }, [cid, myId]);
   useEffect(() => { load(); }, [load]);
 
   const summary = useMemo(() => {
