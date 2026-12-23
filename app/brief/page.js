@@ -18,11 +18,11 @@ const CSS = `
 @media print{.side,.pagehead,.noprint,.tabs{display:none!important}body,.main,main{background:#fff!important;padding:0!important}.bf .card{box-shadow:none;border:1px solid #cfd5dc}}
 `;
 
-function StudentCard({ s }) {
+function StudentCard({ s, finished }) {
   const [more, setMore] = useState(false);
   const r = s.reports[0];
   if (!r) return (
-    <div className="card sc"><b>{s.name}</b><p className="muted">No report on file yet. This student is new to the center, or has not finished a course here that has a published report.</p></div>
+    <div className="card sc"><b>{s.name}</b><p className="muted">{finished ? 'No report has been published for this student yet.' : 'No published report from an earlier course yet.'}</p></div>
   );
   const F = r.facts || {};
   const Report = ({ x, head }) => (
@@ -47,7 +47,7 @@ function StudentCard({ s }) {
   );
   return (
     <div className="card sc">
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}><b style={{ fontSize: 15 }}>{s.name}</b><span className="muted">Latest report: {r.course} · {fmtDate(r.published_at)}</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}><b style={{ fontSize: 15 }}>{s.name}</b><span className="muted">{r.current ? 'End-of-course result' : 'Latest report'}: {r.course} · {fmtDate(r.published_at)}</span></div>
       <Report x={r} />
       {s.reports.length > 1 && <p className="noprint"><button type="button" className="small ghost" onClick={() => setMore(!more)}>{more ? 'Hide earlier reports' : `Earlier reports (${s.reports.length - 1})`}</button></p>}
       {more && s.reports.slice(1).map((x) => <div key={x.id} style={{ borderTop: '1px solid #e3e8f0', marginTop: 8 }}><Report x={x} head /></div>)}
@@ -99,6 +99,7 @@ function Inner() {
           <div className="card sc">
             <h2 style={{ marginTop: 0 }}>{data.class.course}</h2>
             <p className="muted" dir="auto">{data.class.course_ar}</p>
+            {data.class.finished && <h4>End-of-course results</h4>}
             <p>{summary.total} students in this class. {summary.withReport} {summary.withReport === 1 ? 'has' : 'have'} a report on file.</p>
             {summary.withReport > 0 && (
               <>
@@ -110,7 +111,7 @@ function Inner() {
               </>
             )}
           </div>
-          {data.students.map((s) => <StudentCard key={s.student_id} s={s} />)}
+          {data.students.map((s) => <StudentCard key={s.student_id} s={s} finished={data.class.finished} />)}
         </>
       )}
     </div>

@@ -89,7 +89,7 @@ function Inner() {
 
   const load = useCallback(async () => {
     const [c, tk, an, dn, cm, sb] = await Promise.all([
-      supabase.from('classes').select('id,status').eq('status', 'active').order('id'),
+      supabase.from('classes').select('id,status').in('status', ['active', 'completed']).order('id'),
       supabase.from('tasks').select('*').order('created_at', { ascending: false }),
       supabase.from('announcements').select('*').order('created_at', { ascending: false }),
       supabase.from('task_done').select('*'),
@@ -98,10 +98,11 @@ function Inner() {
     ]);
     setSubs(sb.data || []);
     if (me.role === 'admin') { const pr = await supabase.from('profiles').select('id,full_name,role').neq('role', 'admin').order('full_name'); setPeople(pr.data || []); }
-    const cl = c.data || [];
+    const all = c.data || [];
+    const cl = all.filter((x) => x.status === 'active'); // new posts go to active classes only
     setClasses(cl); setTasks(tk.data || []); setNews(an.data || []); setDone(dn.data || []); setComments(cm.data || []);
     const r = {};
-    await Promise.all(cl.map(async (x) => { const { data } = await supabase.rpc('roster_of', { cid: x.id }); r[x.id] = data || []; }));
+    await Promise.all(all.map(async (x) => { const { data } = await supabase.rpc('roster_of', { cid: x.id }); r[x.id] = data || []; }));
     setRosters(r);
   }, []);
   useEffect(() => { load(); }, [load]);
