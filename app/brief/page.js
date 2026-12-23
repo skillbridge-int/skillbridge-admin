@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import Shell, { useAuth } from '../../components/Shell';
-import { supabase } from '../../lib/supabase';
+import { supabase, BASE } from '../../lib/supabase';
 import { useClassLabels } from '../../lib/labels';
 import { markSeen } from '../../lib/notify';
 import { fmtDate } from '../../lib/posts';
@@ -14,8 +14,9 @@ const CSS = `
 .bf .bar{display:inline-flex;gap:3px}.bf .bar i{width:22px;height:8px;border-radius:2px;background:#dbe3ee;display:block}.bf .bar i.on{background:#0a2a5e}
 .bf .skill{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:3px 0;border-bottom:1px solid #eef1f6;font-size:13px}
 .bf .sc{break-inside:avoid;margin-bottom:12px}
+.bf .wm{display:none}
 .bf h4{margin:10px 0 2px;font-size:13px}.bf p{margin:2px 0;white-space:pre-wrap}
-@media print{.side,.pagehead,.noprint,.tabs{display:none!important}body,.main,main{background:#fff!important;padding:0!important}.bf .card{box-shadow:none;border:1px solid #cfd5dc}}
+@media print{.bf .wm{display:flex;position:fixed;inset:0;align-items:center;justify-content:center;pointer-events:none;z-index:999}.bf .wm img{width:125mm;max-width:80%;opacity:.13;-webkit-print-color-adjust:exact;print-color-adjust:exact}.side,.pagehead,.noprint,.tabs{display:none!important}body,.main,main{background:#fff!important;padding:0!important}.bf .card{box-shadow:none;border:1px solid #cfd5dc}}
 `;
 
 function StudentCard({ s, finished }) {
@@ -90,6 +91,7 @@ function Inner() {
   return (
     <div className="bf">
       <style>{CSS}</style>
+      <div className="wm" aria-hidden="true"><img src={`${BASE}/logo-report.png`} alt="" /></div>
       <div className="tabs">{classes.map((c) => <button key={c.id} className={cid === c.id ? 'on' : ''} onClick={() => setCid(c.id)}>{L(c.id)}</button>)}</div>
       {classes.length === 0 && <div className="card muted">No class is assigned to you yet.</div>}
       {data === null && <div className="card muted">The class brief is not available for this class.</div>}
