@@ -80,7 +80,7 @@ function Inner() {
       {fresh && <div className="card" style={{ borderColor: '#16a34a' }}>
         <b>Login for {fresh.student}</b>
         <p style={{ margin: '8px 0' }}>Email: <span className="codebox">{fresh.email}</span> &nbsp; Password: <span className="codebox">{fresh.password}</span></p>
-        <p className="muted" style={{ margin: '0 0 10px' }}>The password is shown only now. Copy the message and send it to the student, parent or teacher. This email address only works for signing in; it cannot receive messages.</p>
+        <p className="muted" style={{ margin: '0 0 10px' }}>The password is shown only now. Copy the message and send it to the student or teacher. This email address only works for signing in; it cannot receive messages.</p>
         <button className="small" onClick={copyLogin}>Copy login message</button> <button className="small ghost" onClick={() => setFresh(null)}>Close</button>
       </div>}
       {me.role === 'admin' && <div className="card">
@@ -128,7 +128,7 @@ function Inner() {
 
 export default function Families() {
   return (
-    <Shell title="Access" subtitle="Invite students and parents to see classes, tasks and announcements" roles={ROLES}>
+    <Shell title="Access" subtitle="Invite students to see classes, tasks and announcements" roles={ROLES}>
       <Inner />
     </Shell>
   );

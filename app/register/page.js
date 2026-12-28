@@ -32,7 +32,7 @@ export default function Register() {
       <form className="logincard" onSubmit={submit}>
         <img className="logobig" src={`${BASE}/logo.png`} alt="SkillBridge International" />
         <h1>Create your account</h1>
-        <p className="muted">For students and parents. You need the invite code from SkillBridge.</p>
+        <p className="muted">For students. You need the invite code from SkillBridge.</p>
         {msg && <div className={`msg ${msg.type}`}>{msg.text}</div>}
         <label>Your name<input required value={f.name} onChange={set('name')} /></label>
         <label style={{ marginTop: 12 }}>Email<input type="email" required value={f.email} onChange={set('email')} autoComplete="username" /></label>

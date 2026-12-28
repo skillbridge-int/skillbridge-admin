@@ -58,7 +58,7 @@ function StudentThread({ task, student, comments, isDone, sub, onChange }) {
       <div className="thread">
         {mine.map((c) => <div key={c.id} className="cmt"><b>{c.author_name}</b> <small className="muted">{fmtTime(c.created_at)}</small><div>{c.body}</div></div>)}
         <form onSubmit={send} style={{ display: 'flex', gap: 8 }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Reply to ${student.name}'s family…`} maxLength={2000} />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Reply to ${student.name}…`} maxLength={2000} />
           <button className="small" disabled={!text.trim()}>Send</button>
         </form>
       </div>
@@ -124,7 +124,7 @@ function Inner() {
       const { error } = await supabase.from('tasks').insert({ class_id: cid, title: t.title.trim(), instructions: t.instructions || null, due_date: t.due_date || null, link_url: t.link_url || null, ...up });
       if (error) throw error;
       setT({ title: '', instructions: '', due_date: '', link_url: '', file: null }); e.target.reset();
-      setMsg({ type: 'ok', text: 'Task posted. Students and parents can see it now.' }); load();
+      setMsg({ type: 'ok', text: 'Task posted. Students can see it now.' }); load();
     } catch (x) { err(x); }
     setBusy(false);
   };
@@ -219,7 +219,7 @@ function Inner() {
             <h2>New announcement</h2>
             <div className="fields">
               {me.role === 'admin'
-                ? <label>Send to<select value={a.audience} onChange={(e) => setA({ ...a, audience: e.target.value })}><option value="">{cid ? 'The class chosen above' : 'Everyone'}</option><option value="teachers">All teachers</option><option value="families">All students and parents</option>{classes.map((c) => <option key={c.id} value={c.id}>{L(c.id)}</option>)}<option value="__person">One person…</option></select></label>
+                ? <label>Send to<select value={a.audience} onChange={(e) => setA({ ...a, audience: e.target.value })}><option value="">{cid ? 'The class chosen above' : 'Everyone'}</option><option value="teachers">All teachers</option><option value="families">All students</option>{classes.map((c) => <option key={c.id} value={c.id}>{L(c.id)}</option>)}<option value="__person">One person…</option></select></label>
                 : classPicker}
               {me.role === 'admin' && a.audience === '__person' && <label>Person<select required value={a.person} onChange={(e) => setA({ ...a, person: e.target.value })}><option value="">Choose…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name} ({p.role})</option>)}</select></label>}
               <label>Title<input required value={a.title} onChange={(e) => setA({ ...a, title: e.target.value })} /></label>
@@ -232,7 +232,7 @@ function Inner() {
           {shownNews.map((x) => (
             <div className="card" key={x.id}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h3 style={{ margin: 0 }}>{x.title}</h3>{(x.author_id === me.id || me.role === 'admin') && <button className="small danger" onClick={() => delNews(x)}>Delete</button>}</div>
-              <div className="muted">{{ all: 'Everyone', teachers: 'All teachers', families: 'All students and parents', person: 'One person' }[x.audience] || (x.class_id ? L(x.class_id) : 'Everyone')} · {x.author_name} · {fmtTime(x.created_at)}{x.important && <span className="ackflag" style={{ marginInlineStart: 8 }}>Important</span>}</div>
+              <div className="muted">{{ all: 'Everyone', teachers: 'All teachers', families: 'All students', person: 'One person' }[x.audience] || (x.class_id ? L(x.class_id) : 'Everyone')} · {x.author_name} · {fmtTime(x.created_at)}{x.important && <span className="ackflag" style={{ marginInlineStart: 8 }}>Important</span>}</div>
               {x.body && <p style={{ whiteSpace: 'pre-wrap' }}>{x.body}</p>}
               {me.role === 'admin' && x.requires_ack && <div>
                 <button className="small ghost" onClick={() => showTrack(x)}>{track[x.id] ? 'Hide who confirmed' : 'Who confirmed?'}</button>
@@ -251,7 +251,7 @@ function Inner() {
 
 export default function Posts() {
   return (
-    <Shell title="Tasks & announcements" subtitle="Post homework and news for your classes, and answer questions from students and parents" roles={ROLES}>
+    <Shell title="Tasks & announcements" subtitle="Post homework and news for your classes, and answer students’ questions" roles={ROLES}>
       <Inner />
     </Shell>
   );

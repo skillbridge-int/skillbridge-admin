@@ -38,7 +38,7 @@ function Inner() {
       const { error } = await supabase.from('class_notes').insert({ class_id: cid, title: f.title.trim(), body: f.body.trim() || null, for_date: f.for_date || null, link_url: f.link_url.trim() || null, ...up });
       if (error) throw error;
       setF(blank); setFileKey((k) => k + 1);
-      setMsg({ type: 'ok', text: 'Lecture notes shared. Students and parents of this class can see them now.' }); load();
+      setMsg({ type: 'ok', text: 'Lecture notes shared. Students of this class can see them now.' }); load();
     } catch (x) { setMsg({ type: 'err', text: x.message || String(x) }); }
     setBusy(false);
   };
