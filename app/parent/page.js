@@ -215,7 +215,7 @@ function Inner() {
               {n.body && <p style={{ whiteSpace: 'pre-wrap' }}>{n.body}</p>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {n.link_url && <a href={n.link_url} target="_blank" rel="noopener noreferrer"><button type="button" className="ghost small">Open link</button></a>}
-                {n.file_path && <button type="button" className="small" onClick={() => openFile(n.file_path)}>Download {n.file_name || 'file'}</button>}
+                {n.file_path && <button type="button" className="small" onClick={() => openFile(n.file_path, n.file_name)}>Download {n.file_name || 'file'}</button>}
               </div>
             </div>
           ))}
@@ -250,7 +250,7 @@ function Inner() {
                 {t.instructions && <p style={{ whiteSpace: 'pre-wrap' }}>{t.instructions}</p>}
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {t.link_url && <a href={t.link_url} target="_blank" rel="noopener noreferrer"><button type="button" className="ghost small">Open link</button></a>}
-                  {t.file_path && <button type="button" className="ghost small" onClick={() => openFile(t.file_path)}>Download {t.file_name || 'file'}</button>}
+                  {t.file_path && <button type="button" className="ghost small" onClick={() => openFile(t.file_path, t.file_name)}>Download {t.file_name || 'file'}</button>}
                 </div>
                 {mine.map((r) => (
                   <div key={r.student_id} style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--line)' }}>

@@ -86,7 +86,7 @@ function Inner() {
             {n.body && <p style={{ whiteSpace: 'pre-wrap' }}>{n.body}</p>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {n.link_url && <a href={n.link_url} target="_blank" rel="noopener noreferrer"><button type="button" className="ghost small">Open link</button></a>}
-              {n.file_path && <button type="button" className="small" onClick={() => openFile(n.file_path)}>Download {n.file_name || 'file'}</button>}
+              {n.file_path && <button type="button" className="small" onClick={() => openFile(n.file_path, n.file_name)}>Download {n.file_name || 'file'}</button>}
               {(n.author_id === me.id || me.role === 'admin') && <button type="button" className="small danger" onClick={() => del(n)}>Delete</button>}
             </div>
           </div>

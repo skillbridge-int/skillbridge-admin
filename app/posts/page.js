@@ -199,7 +199,7 @@ function Inner() {
                 {x.instructions && <p style={{ whiteSpace: 'pre-wrap' }}>{x.instructions}</p>}
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   {x.link_url && <a href={x.link_url} target="_blank" rel="noopener noreferrer"><button type="button" className="ghost small">Open link</button></a>}
-                  {x.file_path && <button type="button" className="ghost small" onClick={() => openFile(x.file_path)}>{x.file_name || 'File'}</button>}
+                  {x.file_path && <button type="button" className="ghost small" onClick={() => openFile(x.file_path, x.file_name)}>{x.file_name || 'File'}</button>}
                   <span className="chip">{nDone}/{ros.length} done</span>
                   <span className="chip">{nSub} submitted</span>{nWait > 0 && <span className="pill active">{nWait} waiting for correction</span>}
                   <button type="button" className="ghost small" onClick={() => setOpenT(openT === x.id ? null : x.id)}>{openT === x.id ? 'Hide' : 'Students & replies'}{nMsg ? ` (${nMsg})` : ''}</button>
