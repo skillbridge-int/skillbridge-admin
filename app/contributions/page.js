@@ -23,6 +23,13 @@ function Card({ c, reload }) {
     if (error) return setMsg({ type: 'err', text: error.message });
     setPhoto(data.signedUrl);
   };
+  const det = c.details || {};
+  const short = det.form === 'short';
+  const openFile = async () => {
+    const { data, error } = await supabase.storage.from('contributor-files').createSignedUrl(det.file_path, 600);
+    if (error) return setMsg({ type: 'err', text: error.message });
+    window.open(data.signedUrl, '_blank', 'noopener');
+  };
   const save = async () => {
     if (d.status === 'Revision Requested' && !d.revision_requested.trim()) return setMsg({ type: 'err', text: 'Write what the contributor should revise.' });
     if (d.status === 'Published' && !d.final_approval) return setMsg({ type: 'err', text: 'Tick final approval before marking it published.' });
@@ -41,15 +48,19 @@ function Card({ c, reload }) {
         <span className={`pill ${PILL[c.status]}`}>{c.status}</span>
       </div>
       <div className="muted">
-        <b>{c.publication_name || c.full_name}</b>{c.publication_name && c.publication_name !== c.full_name ? ` (${c.full_name})` : ''} · {c.position}{c.organisation ? `, ${c.organisation}` : ''} · {[c.city, c.country].filter(Boolean).join(', ')} · {c.years_experience} years
+        <b>{c.publication_name || c.full_name}</b>{c.publication_name && c.publication_name !== c.full_name ? ` (${c.full_name})` : ''}
+        {short
+          ? <> · {det.field}{c.organisation ? `, ${c.organisation}` : ''} · Book {(det.books || []).join(', ')} · {c.category} · credit: {det.credit === 'name_photo' ? 'name with photo' : 'name only'}</>
+          : <> · {c.position}{c.organisation ? `, ${c.organisation}` : ''} · {[c.city, c.country].filter(Boolean).join(', ')}{c.years_experience ? ` · ${c.years_experience} years` : ''}</>}
       </div>
-      <div className="muted">{c.email}{c.phone ? ` · ${c.phone}` : ''} · received {new Date(c.created_at).toLocaleDateString()} · {c.word_count} words · {c.category} · {c.ai_use ? AI[c.ai_use] : 'AI use not stated'}{c.ai_use_details ? `: ${c.ai_use_details}` : ''}</div>
-      <div className="chips" style={{ marginTop: 6 }}><span className="chip">Topic: <b>{c.topic}</b></span><span className="chip">All 6 consents given ({c.consent_version})</span></div>
-      <p style={{ margin: '10px 0 2px' }}><b>Biography</b></p>
-      <p style={{ whiteSpace: 'pre-wrap', margin: 0 }} dir="auto">{c.bio}</p>
+      <div className="muted">{[c.email, c.phone].filter(Boolean).join(' · ')} · received {new Date(c.created_at).toLocaleDateString()} · {c.word_count} words{short ? '' : <> · {c.category} · {c.ai_use ? AI[c.ai_use] : 'AI use not stated'}{c.ai_use_details ? `: ${c.ai_use_details}` : ''}</>}</div>
+      <div className="chips" style={{ marginTop: 6 }}><span className="chip">Topic: <b>{c.topic}</b></span><span className="chip">{short ? 'Consent to publish given' : 'All 6 consents given'} ({c.consent_version})</span></div>
+      {c.bio && <><p style={{ margin: '10px 0 2px' }}><b>Biography</b></p>
+      <p style={{ whiteSpace: 'pre-wrap', margin: 0 }} dir="auto">{c.bio}</p></>}
       {c.context && <><p style={{ margin: '10px 0 2px' }}><b>Teaching context</b></p><p style={{ whiteSpace: 'pre-wrap', margin: 0 }} dir="auto">{c.context}</p></>}
       <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="ghost" onClick={() => setOpen(!open)}>{open ? 'Hide the text' : 'Read the contribution'}</button>
+        {c.body && <button className="ghost" onClick={() => setOpen(!open)}>{open ? 'Hide the text' : 'Read the contribution'}</button>}
+        {det.file_path && <button className="ghost" onClick={openFile}>Open the attached file</button>}
         {c.photo_path && !photo && <button className="ghost" onClick={showPhoto}>Show photo</button>}
       </p>
       {photo && <img src={photo} alt="" style={{ maxWidth: 180, borderRadius: 8 }} />}
