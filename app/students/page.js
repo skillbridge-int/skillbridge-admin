@@ -28,7 +28,7 @@ function Inner() {
       showMoney ? supabase.from('v_enrollment_finance').select('*') : Promise.resolve({ data: [] }),
       supabase.from('v_student_attendance').select('*'),
       supabase.from('classes').select('id,name,status,course_id').order('id'),
-      supabase.from('courses').select('id,level'),
+      supabase.from('courses').select('id,level,course_type'),
       supabase.from('certificates').select('student_id,class_id,status,certificate_no,issued_on,teacher_note,admin_note,declined_by'),
     ]);
     const certM = Object.fromEntries((cert.data || []).map((x) => [x.student_id + '|' + x.class_id, x]));
@@ -37,13 +37,16 @@ function Inner() {
     const lvl = Object.fromEntries((crs.data || []).map((x) => [x.id, x.level]));
     const cname = Object.fromEntries((c.data || []).map((x) => [x.id, x.name + (lvl[x.course_id] && !String(x.name).includes(lvl[x.course_id]) ? ' · ' + lvl[x.course_id] : '')]));
     const key = (x) => x.student_id + '|' + x.class_id;
+    // Conversation courses give a statement of attendance, issued by the admin with no teacher approval.
+    const conv = new Set((crs.data || []).filter((x) => x.course_type === 'conversation').map((x) => x.id));
+    const part = new Set((c.data || []).filter((x) => conv.has(x.course_id)).map((x) => x.id));
     const finM = Object.fromEntries((fin.data || []).map((x) => [key(x), x]));
     const attM = Object.fromEntries((att.data || []).map((x) => [key(x), x]));
     const out = [];
     for (const st of s.data || []) {
       const ens = (e.data || []).filter((x) => x.student_id === st.id);
       if (ens.length === 0) out.push({ ...st, class_id: '—' });
-      for (const x of ens) out.push({ ...st, class_id: x.class_id, class_label: cname[x.class_id] || x.class_id, enr: x.status, discount: x.discount_pct, fin: finM[key(x)], att: attM[key(x)], cert: certM[key(x)] });
+      for (const x of ens) out.push({ ...st, class_id: x.class_id, class_label: cname[x.class_id] || x.class_id, enr: x.status, discount: x.discount_pct, fin: finM[key(x)], att: attM[key(x)], cert: certM[key(x)], part: part.has(x.class_id) });
     }
     setRows(out);
   }, [showMoney]);
@@ -74,6 +77,13 @@ function Inner() {
     const { data, error } = await supabase.rpc('admin_decide_certificate', { p_student: r.id, p_class: r.class_id, p_approve: approve, p_note: note });
     if (error) return setMsg({ type: 'err', text: error.message });
     setMsg({ type: 'ok', text: approve ? `Certificate ${data} approved for ${r.name}. The student can now see it in the portal.` : 'Marked as not approved.' }); load();
+  };
+  const issueStatement = async (r) => {
+    setMsg(null);
+    if (!confirm(`Issue the statement of attendance of ${r.name} for ${r.class_label}?${r.fin && Number(r.fin.balance) > 0 ? `\n\nNote: this student still owes ${money(r.fin.balance)}.` : ''}`)) return;
+    const { error } = await supabase.rpc('admin_decide_certificate', { p_student: r.id, p_class: r.class_id, p_approve: true, p_note: null });
+    if (error) return setMsg({ type: 'err', text: error.message });
+    setMsg({ type: 'ok', text: `Statement of attendance issued for ${r.name}. Press “Print statement”.` }); load();
   };
   const changeCertDate = async (r) => {
     const v = prompt(`Certificate ${r.cert.certificate_no} of ${r.name}.\nNew issue date (YYYY-MM-DD):`, r.cert.issued_on);
@@ -170,8 +180,12 @@ function Inner() {
               <td>{r.att ? `${r.att.attended} present · ${r.att.absences} absent` : ''}</td>
               <td>{r.enr && (() => {
                 const c = r.cert;
+                if (r.part && c?.status !== 'issued' && c?.status !== 'revoked') {
+                  if (!r.att) return <span className="muted">No attendance yet</span>;
+                  return role === 'admin' ? <button className="small" type="button" onClick={() => issueStatement(r)}>Issue statement</button> : <span className="muted">The admin issues the statement</span>;
+                }
                 if (!c) return <span className="muted">Waiting for the teacher</span>;
-                if (c.status === 'issued') return <><span className="pill completed">Issued</span><div className="muted" style={{ fontSize: 11 }}>{c.certificate_no} · {c.issued_on}</div><div style={{ display: 'flex', gap: 6, marginTop: 4 }}><a href={`${BASE}/certificate/?s=${r.id}&c=${r.class_id}`} target="_blank" rel="noopener noreferrer"><button className="small" type="button">Print certificate</button></a>{role === 'admin' && <><button className="small ghost" onClick={() => changeCertDate(r)}>Change date</button><button className="small ghost" onClick={() => revokeCert(r)}>Cancel</button></>}</div></>;
+                if (c.status === 'issued') return <><span className="pill completed">Issued</span><div className="muted" style={{ fontSize: 11 }}>{c.certificate_no} · {c.issued_on}</div><div style={{ display: 'flex', gap: 6, marginTop: 4 }}><a href={`${BASE}/certificate/?s=${r.id}&c=${r.class_id}`} target="_blank" rel="noopener noreferrer"><button className="small" type="button">{r.part ? 'Print statement' : 'Print certificate'}</button></a>{role === 'admin' && <><button className="small ghost" onClick={() => changeCertDate(r)}>Change date</button><button className="small ghost" onClick={() => revokeCert(r)}>Cancel</button></>}</div></>;
                 if (c.status === 'revoked') return <><span className="pill unpaid">Cancelled</span><div className="muted" style={{ fontSize: 11 }}>{c.certificate_no}</div></>;
                 if (c.status === 'declined') return <><span className="pill unpaid">Not approved</span><div className="muted" style={{ fontSize: 11 }}>by {c.declined_by}{(c.declined_by === 'admin' ? c.admin_note : c.teacher_note) ? `: ${c.declined_by === 'admin' ? c.admin_note : c.teacher_note}` : ''}</div></>;
                 return <><span className="pill active">Teacher approved</span>{c.teacher_note && <div className="muted" style={{ fontSize: 11 }}>“{c.teacher_note}”</div>}{role === 'admin' ? <div style={{ display: 'flex', gap: 6, marginTop: 4 }}><button className="small" onClick={() => decideCert(r, true)}>Approve</button><button className="small ghost" onClick={() => decideCert(r, false)}>Decline</button></div> : <div className="muted" style={{ fontSize: 11 }}>Waiting for the admin</div>}</>;
