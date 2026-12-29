@@ -6,7 +6,8 @@ import Statement from '../../components/Statement';
 import { supabase, BASE } from '../../lib/supabase';
 import { CERT_CSS as CSS, FONTS_URL } from '../../lib/certcss';
 
-const ROLES = ['admin', 'coordinator'];
+// Students ('parent' is their account role) may print only the statement of attendance, once it is issued.
+const ROLES = ['admin', 'coordinator', 'parent'];
 const VERIFY_BASE = 'https://skillbridge-int.github.io/skillbridge-site/verify.html';
 const FOUNDER = { en: 'Abdulrahman Sharif', role_en: 'Founder & CEO', role_ar: 'المؤسس' };
 const nameSize = (n) => { const l = (n || '').length; return l <= 22 ? 34.7 : l <= 28 ? 29 : l <= 36 ? 24 : 20; };
@@ -30,6 +31,9 @@ function Inner() {
       const [co, t] = await Promise.all([supabase.from('courses').select('name,title_ar,level,total_sessions,session_minutes,course_type').eq('id', c.data.course_id).single(), supabase.from('teachers').select('name,name_ar').eq('id', c.data.teacher_id).single()]);
       const url = `${VERIFY_BASE}?ref=${encodeURIComponent(ce.data.certificate_no)}&code=${encodeURIComponent(ce.data.verify_code)}`;
       setQr(await QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }));
+      const me = (await supabase.auth.getUser()).data.user;
+      const role = (await supabase.from('profiles').select('role').eq('id', me.id).single()).data?.role;
+      if (role === 'parent' && co.data.course_type !== 'conversation') return setErr('This certificate is printed by the SkillBridge administration.');
       // Conversation courses get the Statement of Attendance instead of the completion certificate.
       let marks = null;
       if (co.data.course_type === 'conversation') {
@@ -40,13 +44,13 @@ function Inner() {
         marks = se.data.filter((x) => state[x.id]).map((x) => ({ date: x.session_date, present: ['present', 'late'].includes(state[x.id]) }));
         if (!marks.length) throw new Error('No attendance is recorded for this student.');
       }
-      setData({ ce: ce.data, student: s.data, course: co.data, teacher: t.data, marks });
+      setData({ ce: ce.data, student: s.data, course: co.data, teacher: t.data, marks, role });
     })().catch((e) => setErr(e.message));
   }, []);
 
   if (err) return <div className="card"><p>{err}</p></div>;
   if (!data) return <div className="card muted">Preparing the certificate…</div>;
-  const { ce, student, course, teacher, marks } = data;
+  const { ce, student, course, teacher, marks, role } = data;
   const hours = Math.round((course.total_sessions * course.session_minutes) / 6) / 10;
   const courseTitle = `${course.name}${course.level ? ` · ${course.level}` : ''}`;
   const date = new Date(ce.issued_on + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -55,6 +59,7 @@ function Inner() {
       <style>{CSS}</style>
       <div className="noprint card" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <button onClick={() => window.print()}>Print / save as PDF</button>
+        {role === 'parent' && <a href={`${BASE}/parent/`}>Back to my learning</a>}
         <span className="muted">In the print window choose “Save as PDF” or your printer, paper A4, portrait, and turn on “Background graphics”.</span>
       </div>
       <div className="certwrap"><div className="certzoom">{marks ? <div className="cert" style={{ background: '#fff' }}><Statement student={student} course={course} issuedOn={ce.issued_on} marks={marks} base={BASE} /></div> : <div className="cert"><div className="stage">

@@ -107,6 +107,7 @@ function Inner() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, counts]);
   const [who, setWho] = useState('');     // student id filter
+  const [convo, setConvo] = useState(new Set()); // classes that give a statement of attendance
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
@@ -122,6 +123,9 @@ function Inner() {
       supabase.from('evaluations').select('id,class_id,student_id,status,lang,ratings,recommend,liked,improve,center_only,return_note'),
       supabase.from('student_reports').select('*').order('published_at', { ascending: false }),
     ]);
+    const [kl, kc] = await Promise.all([supabase.from('classes').select('id,course_id'), supabase.from('courses').select('id,course_type')]);
+    const ids = new Set((kc.data || []).filter((x) => x.course_type === 'conversation').map((x) => x.id));
+    setConvo(new Set((kl.data || []).filter((x) => ids.has(x.course_id)).map((x) => x.id)));
     setReports(rpt.data || []);
     setEvals(ev.data || []);
     setSubs(sb.data || []); setLnotes(ln.data || []);
@@ -177,7 +181,9 @@ function Inner() {
               <div className="muted">Teacher: {r.teacher_name}{r.schedule_note ? ` · ${r.schedule_note}` : ''}</div>
               <div><span className="bar" style={{ width: 180 }}><i style={{ width: `${pct}%` }} /></span> {r.held}/{r.total} sessions · {pct}%</div>
               <div className="chips"><span className="chip">Attended {r.attended}</span><span className="chip absent">Absent {r.absences}</span></div>
-              {(() => { const ce = certs.find((x) => x.student_id === r.student_id && x.class_id === r.class_id); return ce && ce.status === 'issued'
+              {(() => { const ce = certs.find((x) => x.student_id === r.student_id && x.class_id === r.class_id); if (convo.has(r.class_id)) return ce && ce.status === 'issued'
+                ? <div><div className="muted">Statement of attendance issued on {fmtDate(ce.issued_on)}</div><a href={`${BASE}/certificate/?s=${r.student_id}&c=${r.class_id}`}><button type="button" className="small">Print or save my statement</button></a></div>
+                : <div className="muted">Statement of attendance: not issued yet</div>; return ce && ce.status === 'issued'
                 ? <div className="certok"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#16a34a" /><path d="M6.8 12.5l3.5 3.5 7-7.5" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg><div><b>Certificate issued</b><small>{fmtDate(ce.issued_on)} · No. {ce.certificate_no}</small></div></div>
                 : <div className="muted">{ce && ce.status === 'pending_admin' ? 'Certificate: being reviewed' : 'Certificate: not issued yet'}</div>; })()}
             </div>
