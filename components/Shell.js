@@ -67,7 +67,7 @@ function AckBanner({ me, onCount }) {
 }
 
 const NAV = {
-  admin: [['/', 'Dashboard', 'dashboard'], ['/students', 'Students', 'students'], ['/classes', 'Classes', 'classes'], ['/sessions', 'Sessions', 'sessions'], ['/log', 'Log a session', 'log'], ['/posts', 'Tasks & news', 'posts'], ['/notes', 'Lecture notes', 'classes'], ['/inbox', 'Teacher inbox', 'posts'], ['/reviews', 'Student reviews', 'posts'], ['/contributions', 'Book contributions', 'posts'], ['/reports', 'Student reports', 'posts'], ['/brief', 'Class brief', 'classes'], ['/families', 'Access', 'family'], ['/payments', 'Payments', 'payments'], ['/receipts', 'Receipts', 'payments'], ['/orders', 'Website orders', 'payments'], ['/catalog', 'Website catalog', 'classes'], ['/teachers', 'Teacher pay', 'teachers'], ['/settings', 'Settings', 'settings']],
+  admin: [['/', 'Dashboard', 'dashboard'], ['/registrations', 'Registrations', 'students'], ['/students', 'Students', 'students'], ['/classes', 'Classes', 'classes'], ['/sessions', 'Sessions', 'sessions'], ['/log', 'Log a session', 'log'], ['/posts', 'Tasks & news', 'posts'], ['/notes', 'Lecture notes', 'classes'], ['/inbox', 'Teacher inbox', 'posts'], ['/reviews', 'Student reviews', 'posts'], ['/contributions', 'Book contributions', 'posts'], ['/reports', 'Student reports', 'posts'], ['/brief', 'Class brief', 'classes'], ['/families', 'Access', 'family'], ['/payments', 'Payments', 'payments'], ['/receipts', 'Receipts', 'payments'], ['/orders', 'Website orders', 'payments'], ['/catalog', 'Website catalog', 'classes'], ['/teachers', 'Teacher pay', 'teachers'], ['/settings', 'Settings', 'settings']],
   accountant: [['/', 'Dashboard', 'dashboard'], ['/students', 'Students', 'students'], ['/payments', 'Payments', 'payments'], ['/receipts', 'Receipts', 'payments'], ['/orders', 'Website orders', 'payments'], ['/teachers', 'Teacher pay', 'teachers']],
   coordinator: [['/students', 'Students', 'students'], ['/classes', 'Classes', 'classes'], ['/sessions', 'Sessions', 'sessions'], ['/log', 'Log a session', 'log'], ['/posts', 'Tasks & news', 'posts'], ['/notes', 'Lecture notes', 'classes'], ['/families', 'Access', 'family']],
   teacher: [['/teacher', 'My overview', 'home'], ['/log', 'Log a session', 'log'], ['/posts', 'Tasks & news', 'posts'], ['/notes', 'Lecture notes', 'classes'], ['/desk', 'Admin inbox', 'posts'], ['/reports', 'Student reports', 'posts'], ['/brief', 'Class brief', 'classes'], ['/sessions', 'My sessions', 'sessions']],
@@ -98,6 +98,7 @@ export default function Shell({ title, subtitle, roles, children }) {
     if (href === '/reports') return counts ? (auth.role === 'admin' ? counts.reportsPending : counts.reportsReturned) : 0;
     if (href === '/brief') return counts ? counts.briefIds.length : 0;
     if (href === '/inbox') return counts ? counts.deskAdmin : 0;
+    if (href === '/registrations') return counts ? counts.registrations : 0;
     return 0;
   };
 
