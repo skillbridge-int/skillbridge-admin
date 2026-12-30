@@ -146,6 +146,6 @@ button.danger{background:var(--bad);box-shadow:none}
 .regact{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line)}
 .wabtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border-radius:10px;background:#0f7a4d;color:#fff;font-weight:600;text-decoration:none}.wabtn:hover{background:#0c6640}
 .regst{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.regst button{border-radius:0;background:var(--card);color:var(--ink);box-shadow:none;min-height:44px;padding:8px 14px;border-inline-end:1px solid var(--line)}.regst button:last-child{border:0}.regst button[aria-pressed=true]{background:var(--navy);color:#fff}
-.regedit{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.regedit .grow{flex:1 1 240px}.regedit select{min-width:150px}.regedit select,.regedit input,.regedit button{height:44px}.reg .msg{margin:12px 0 0}
+.regedit{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.regedit .grow{flex:1 1 240px}.regedit select{min-width:230px}.regedit select,.regedit input,.regedit button{height:44px}.reg .msg{margin:12px 0 0}
 .regbar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px}.regbar input{min-width:250px;margin-bottom:16px}
 @media(max-width:560px){.regst{width:100%}.regst button{flex:1;padding:8px 4px;font-size:14px}.wabtn{width:100%;justify-content:center}.regbar input,.regedit select,.regedit label{width:100%;min-width:0}.reg dl{grid-template-columns:1fr 1fr}}

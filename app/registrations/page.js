@@ -27,15 +27,17 @@ function what(r) {
   if (r.kind === 'advice') return 'Not sure, wants advice';
   return course(r);
 }
-function next(r) {
+function next(r, levels) {
   if (r.status === 'closed') return 'Closed. Nothing left to do.';
-  if (r.status === 'placed') return r.placed_at_level ? `Placed at ${r.placed_at_level}.` : 'Placed.';
-  if (r.placed_at_level) return `The teacher set ${r.placed_at_level}. Press Placed when the student joins a group.`;
+  if (r.status === 'placed') return r.placed_at_level ? `Placed in ${levelName(levels, r.placed_at_level)}.` : 'Placed.';
+  if (r.placed_at_level) return `The teacher set ${levelName(levels, r.placed_at_level)}. Press Placed when the student joins a group.`;
   if (r.kind === 'group') return 'A teacher checks the level, then you place the student.';
   if (r.kind === 'interest') return 'Tell the student when the first group starts.';
   if (r.kind === 'advice') return r.advice_way === 'check' ? 'Wants a free level check on WhatsApp.' : 'Wants us to call or write and suggest a course.';
   return 'Confirm the fee and the start date.';
 }
+// 'A1.2' is only how the level is stored. Everybody sees its name: Beginner (A1)
+const levelName = (levels, code) => levels.find((l) => l.code === code)?.name || code;
 const needsLevel = (r) => r.kind === 'group' || (r.kind === 'course' && r.courses?.slug === 'one-to-one');
 
 function message(r) {
@@ -79,7 +81,7 @@ function Card({ r, levels, reload }) {
         <div><h2 dir="auto">{r.full_name}</h2><p>{what(r)}</p></div>
         <span className={`pill ${PILL[r.status]}`}>{LABEL[r.status]}</span>
       </div>
-      <p className="muted">{next(r)}</p>
+      <p className="muted">{next(r, levels)}</p>
       <dl>
         <div><dt>{minor ? 'Student phone' : 'Phone'}</dt><dd><a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`}>{r.phone}</a></dd></div>
         {minor && <div><dt>Parent or guardian</dt><dd><span dir="auto">{r.guardian_name}</span><br /><a href={`tel:${r.guardian_phone.replace(/[^\d+]/g, '')}`}>{r.guardian_phone}</a></dd></div>}
@@ -97,7 +99,7 @@ function Card({ r, levels, reload }) {
       </div>
       <div className="regedit">
         {(needsLevel(r) || r.kind === 'interest' || r.kind === 'advice') && <label>Level set by the teacher
-          <select value={level} onChange={(e) => setLevel(e.target.value)}><option value="">Not set yet</option>{levels.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>}
+          <select value={level} onChange={(e) => setLevel(e.target.value)}><option value="">Not set yet</option>{levels.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>}
         <label className="grow">Internal note<input dir="auto" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Only staff see this" /></label>
         <button type="button" className={dirty ? '' : 'ghost'} disabled={busy || !dirty} onClick={() => save({}, 'Saved.')}>Save</button>
       </div>
@@ -115,17 +117,17 @@ function Inner() {
   const load = useCallback(async () => {
     const [r, c] = await Promise.all([
       supabase.from('registrations').select('*, courses(name,cat_en,cat_ar,slug,cefr)').order('created_at', { ascending: false }).limit(1000),
-      supabase.from('courses').select('cefr,sub_levels,sort').gt('sub_levels', 0).order('sort'),
+      supabase.from('courses').select('cefr,sort,course_sublevels(n,name_en)').gt('sub_levels', 0).order('sort'),
     ]);
     if (r.error) { setErr({ type: 'err', text: r.error.message }); return setRows([]); }
     setErr(null); setRows(r.data || []);
-    setLevels((c.data || []).flatMap((x) => Array.from({ length: x.sub_levels }, (_, i) => `${x.cefr}.${i + 1}`)));
+    setLevels((c.data || []).flatMap((x) => [...(x.course_sublevels || [])].sort((a, b) => a.n - b.n).map((s) => ({ code: `${x.cefr}.${s.n}`, name: `${s.name_en} (${x.cefr})` }))));
   }, []);
   useEffect(() => { load(); }, [load]);
   if (!rows) return <div className="card muted">Loading…</div>;
   const n = (s) => rows.filter((r) => r.status === s).length;
   const open = rows.filter((r) => r.status !== 'closed');
-  const groups = open.reduce((m, r) => { const k = r.placed_at_level ? `Level ${r.placed_at_level}` : what(r); m[k] = (m[k] || 0) + 1; return m; }, {});
+  const groups = open.reduce((m, r) => { const k = r.placed_at_level ? levelName(levels, r.placed_at_level) : what(r); m[k] = (m[k] || 0) + 1; return m; }, {});
   const find = q.trim().toLowerCase(), digits = find.replace(/\D/g, '');
   const shown = rows.filter((r) => (find ? [r.full_name, r.guardian_name, r.email, r.ref].some((v) => String(v || '').toLowerCase().includes(find)) || (digits.length > 3 && [r.phone, r.guardian_phone].some((v) => String(v || '').replace(/\D/g, '').includes(digits))) : tab === 'all' || r.status === tab));
   return (
