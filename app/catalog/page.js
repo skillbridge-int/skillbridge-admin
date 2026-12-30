@@ -41,7 +41,7 @@ function Inner() {
     if (tab === 'Site settings') {
       const { data } = await supabase.from('site_settings').select('key,value'); const m = {}; (data || []).forEach((r) => { m[r.key] = r.value; }); setDraft(m); return;
     }
-    const { data } = await supabase.from(table).select('*').order('id'); setRows(data || []);
+    const { data } = await supabase.from(table).select(tab === 'Courses' ? '*, course_sublevels(*)' : '*').order('id'); setRows(data || []);
     if (tab === 'Classes') {
       const [c, t] = await Promise.all([supabase.from('courses').select('id,teacher_type'), supabase.from('teachers').select('id,teacher_type')]);
       const m = { courses: {}, teachers: {} }; (c.data || []).forEach((x) => { m.courses[x.id] = x.teacher_type; }); (t.data || []).forEach((x) => { m.teachers[x.id] = x.teacher_type; }); setMeta(m);
@@ -57,6 +57,15 @@ function Inner() {
     setBusy(false);
     if (error) return setMsg({ type: 'err', text: error.message });
     setMsg({ type: 'ok', text: 'Saved.' }); load();
+  };
+  const setSub = (r, n, k, v) => set(r.id, 'course_sublevels', r.course_sublevels.map((x) => (x.n === n ? { ...x, [k]: v } : x)));
+  const saveCourse = async (r, cols) => {
+    if ((r.course_sublevels || []).some((x) => ['name_en', 'name_ar', 'life_en', 'life_ar', 'work_en', 'work_ar'].some((k) => !String(x[k] || '').trim()))) return setMsg({ type: 'err', text: 'Fill in every box of the sub-levels, in both languages.' });
+    if (r.course_sublevels?.length) {
+      setBusy(true); const { error } = await supabase.from('course_sublevels').upsert(r.course_sublevels); setBusy(false);
+      if (error) return setMsg({ type: 'err', text: error.message });
+    }
+    return save(r, cols);
   };
   const pic = async (r, col, bucket, max, file) => {
     if (!file) return;
@@ -158,14 +167,38 @@ function Inner() {
               <select value={r.web_currency || 'USD'} onChange={(e) => set(r.id, 'web_currency', e.target.value)}><option>USD</option><option>EUR</option></select></label>}
             <Field label={`Website price (${r.web_currency || 'LYD'}) — leave empty to use the course price in LYD (${r.total_price ?? '—'})`} type="number" value={r.web_price} onChange={(v) => set(r.id, 'web_price', v)} />
 
-            <Check label={r.show_price ? 'Price is SHOWN and the course can be booked online' : 'Price is hidden — visitors see “Price on request” and cannot book online'} value={r.show_price} onChange={(v) => set(r.id, 'show_price', v)} />
+            <Check label={r.show_price ? 'The price is shown on the website' : 'The price is hidden: visitors see “Fee on request”'} value={r.show_price} onChange={(v) => set(r.id, 'show_price', v)} />
           </div>
-          <Field label="Title (Arabic)" value={r.title_ar} onChange={(v) => set(r.id, 'title_ar', v)} />
+          <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10, display: 'grid', gap: 8 }}>
+            <b>Courses page on the website</b>
+            <label style={{ display: 'grid', gap: 4 }}>Registration
+              <select value={r.enrol_state || 'open'} onChange={(e) => set(r.id, 'enrol_state', e.target.value)}>
+                <option value="open">Open: students can register</option><option value="soon">Opening soon: only collects names</option><option value="closed">Closed: not on the website</option></select></label>
+            <Field label="Name on the website (English)" value={r.cat_en} onChange={(v) => set(r.id, 'cat_en', v)} />
+            <Field label="Name on the website (Arabic)" value={r.cat_ar} onChange={(v) => set(r.id, 'cat_ar', v)} />
+            <Field label="Description on the website (English)" value={r.cat_text_en} onChange={(v) => set(r.id, 'cat_text_en', v)} area />
+            <Field label="Description on the website (Arabic)" value={r.cat_text_ar} onChange={(v) => set(r.id, 'cat_text_ar', v)} area />
+            {!r.sub_levels && <>
+              <label style={{ display: 'grid', gap: 4 }}>Language<select value={r.language || 'en'} onChange={(e) => set(r.id, 'language', e.target.value)}><option value="en">English</option><option value="it">Italian</option></select></label>
+              <label style={{ display: 'grid', gap: 4 }}>For<select value={r.audience || 'adult'} onChange={(e) => set(r.id, 'audience', e.target.value)}><option value="adult">Adults</option><option value="child">Children</option></select></label>
+              <label style={{ display: 'grid', gap: 4 }}>Taught as<select value={r.format || 'group'} onChange={(e) => set(r.id, 'format', e.target.value)}><option value="group">Group</option><option value="one">One to one</option></select></label></>}
+            {[...(r.course_sublevels || [])].sort((a, b) => a.n - b.n).map((x) => (
+              <details key={x.n}><summary style={{ cursor: 'pointer', padding: '8px 0', fontWeight: 600 }}>{x.name_en}: what students will be able to do</summary>
+                <div style={{ display: 'grid', gap: 8, padding: '4px 0 10px' }}>
+                  <Field label="Name (English)" value={x.name_en} onChange={(v) => setSub(r, x.n, 'name_en', v)} />
+                  <Field label="Name (Arabic)" value={x.name_ar} onChange={(v) => setSub(r, x.n, 'name_ar', v)} />
+                  <Field label="In daily life (English)" value={x.life_en} onChange={(v) => setSub(r, x.n, 'life_en', v)} area />
+                  <Field label="In daily life (Arabic)" value={x.life_ar} onChange={(v) => setSub(r, x.n, 'life_ar', v)} area />
+                  <Field label="At work (English)" value={x.work_en} onChange={(v) => setSub(r, x.n, 'work_en', v)} area />
+                  <Field label="At work (Arabic)" value={x.work_ar} onChange={(v) => setSub(r, x.n, 'work_ar', v)} area />
+                </div></details>))}
+          </div>
+          <Field label="Title (Arabic), used on certificates" value={r.title_ar} onChange={(v) => set(r.id, 'title_ar', v)} />
           <Field label="Level (Arabic)" value={r.level_ar} onChange={(v) => set(r.id, 'level_ar', v)} />
           <Field label="Summary (English)" value={r.summary_en} onChange={(v) => set(r.id, 'summary_en', v)} area />
           <Field label="Summary (Arabic)" value={r.summary_ar} onChange={(v) => set(r.id, 'summary_ar', v)} area />
           <label>Picture (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'image_path', 'site-media', 5242880, e.target.files[0])} /></label>
-          <button disabled={busy} onClick={() => save(r, ['name', 'level', 'course_type', 'total_price', 'total_sessions', 'session_minutes', 'published', 'show_price', 'web_price', 'web_currency', 'teacher_type', 'title_ar', 'level_ar', 'summary_en', 'summary_ar', 'image_path'])}>Save</button></>}
+          <button disabled={busy} onClick={() => saveCourse(r, ['enrol_state', 'cat_en', 'cat_ar', 'cat_text_en', 'cat_text_ar', 'language', 'audience', 'format', 'name', 'level', 'course_type', 'total_price', 'total_sessions', 'session_minutes', 'published', 'show_price', 'web_price', 'web_currency', 'teacher_type', 'title_ar', 'level_ar', 'summary_en', 'summary_ar', 'image_path'])}>Save</button></>}
         {tab === 'Teachers' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
           <Field label="Name (Arabic)" value={r.name_ar} onChange={(v) => set(r.id, 'name_ar', v)} />
