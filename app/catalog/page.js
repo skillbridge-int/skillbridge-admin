@@ -21,8 +21,8 @@ async function uploadTo(bucket, folder, file, max) {
   return path;
 }
 
-function Field({ label, value, onChange, type = 'text', area }) {
-  return <label style={{ display: 'grid', gap: 4 }}>{label}{area ? <textarea rows={2} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /> : <input type={type} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />}</label>;
+function Field({ label, value, onChange, type = 'text', area, dir }) {
+  return <label style={{ display: 'grid', gap: 4 }}>{label}{area ? <textarea dir={dir} rows={2} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /> : <input dir={dir} type={type} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />}</label>;
 }
 function Check({ label, value, onChange }) {
   return <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={!!value} onChange={(e) => onChange(e.target.checked)} />{label}</label>;
@@ -175,9 +175,9 @@ function Inner() {
               <select value={r.enrol_state || 'open'} onChange={(e) => set(r.id, 'enrol_state', e.target.value)}>
                 <option value="open">Open: students can register</option><option value="soon">Opening soon: only collects names</option><option value="closed">Closed: not on the website</option></select></label>
             <Field label="Name on the website (English)" value={r.cat_en} onChange={(v) => set(r.id, 'cat_en', v)} />
-            <Field label="Name on the website (Arabic)" value={r.cat_ar} onChange={(v) => set(r.id, 'cat_ar', v)} />
+            <Field dir="rtl" label="Name on the website (Arabic)" value={r.cat_ar} onChange={(v) => set(r.id, 'cat_ar', v)} />
             <Field label="Description on the website (English)" value={r.cat_text_en} onChange={(v) => set(r.id, 'cat_text_en', v)} area />
-            <Field label="Description on the website (Arabic)" value={r.cat_text_ar} onChange={(v) => set(r.id, 'cat_text_ar', v)} area />
+            <Field dir="rtl" label="Description on the website (Arabic)" value={r.cat_text_ar} onChange={(v) => set(r.id, 'cat_text_ar', v)} area />
             {!r.sub_levels && <>
               <label style={{ display: 'grid', gap: 4 }}>Language<select value={r.language || 'en'} onChange={(e) => set(r.id, 'language', e.target.value)}><option value="en">English</option><option value="it">Italian</option></select></label>
               <label style={{ display: 'grid', gap: 4 }}>For<select value={r.audience || 'adult'} onChange={(e) => set(r.id, 'audience', e.target.value)}><option value="adult">Adults</option><option value="child">Children</option></select></label>
@@ -186,25 +186,25 @@ function Inner() {
               <details key={x.n}><summary style={{ cursor: 'pointer', padding: '8px 0', fontWeight: 600 }}>{x.name_en}: what students will be able to do</summary>
                 <div style={{ display: 'grid', gap: 8, padding: '4px 0 10px' }}>
                   <Field label="Name (English)" value={x.name_en} onChange={(v) => setSub(r, x.n, 'name_en', v)} />
-                  <Field label="Name (Arabic)" value={x.name_ar} onChange={(v) => setSub(r, x.n, 'name_ar', v)} />
+                  <Field dir="rtl" label="Name (Arabic)" value={x.name_ar} onChange={(v) => setSub(r, x.n, 'name_ar', v)} />
                   <Field label="In daily life (English)" value={x.life_en} onChange={(v) => setSub(r, x.n, 'life_en', v)} area />
-                  <Field label="In daily life (Arabic)" value={x.life_ar} onChange={(v) => setSub(r, x.n, 'life_ar', v)} area />
+                  <Field dir="rtl" label="In daily life (Arabic)" value={x.life_ar} onChange={(v) => setSub(r, x.n, 'life_ar', v)} area />
                   <Field label="At work (English)" value={x.work_en} onChange={(v) => setSub(r, x.n, 'work_en', v)} area />
-                  <Field label="At work (Arabic)" value={x.work_ar} onChange={(v) => setSub(r, x.n, 'work_ar', v)} area />
+                  <Field dir="rtl" label="At work (Arabic)" value={x.work_ar} onChange={(v) => setSub(r, x.n, 'work_ar', v)} area />
                 </div></details>))}
           </div>
-          <Field label="Title (Arabic), used on certificates" value={r.title_ar} onChange={(v) => set(r.id, 'title_ar', v)} />
-          <Field label="Level (Arabic)" value={r.level_ar} onChange={(v) => set(r.id, 'level_ar', v)} />
+          <Field dir="rtl" label="Title (Arabic), used on certificates" value={r.title_ar} onChange={(v) => set(r.id, 'title_ar', v)} />
+          <Field dir="rtl" label="Level (Arabic)" value={r.level_ar} onChange={(v) => set(r.id, 'level_ar', v)} />
           <Field label="Summary (English)" value={r.summary_en} onChange={(v) => set(r.id, 'summary_en', v)} area />
-          <Field label="Summary (Arabic)" value={r.summary_ar} onChange={(v) => set(r.id, 'summary_ar', v)} area />
+          <Field dir="rtl" label="Summary (Arabic)" value={r.summary_ar} onChange={(v) => set(r.id, 'summary_ar', v)} area />
           <label>Picture (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'image_path', 'site-media', 5242880, e.target.files[0])} /></label>
           <button disabled={busy} onClick={() => saveCourse(r, ['enrol_state', 'cat_en', 'cat_ar', 'cat_text_en', 'cat_text_ar', 'language', 'audience', 'format', 'name', 'level', 'course_type', 'total_price', 'total_sessions', 'session_minutes', 'published', 'show_price', 'web_price', 'web_currency', 'teacher_type', 'title_ar', 'level_ar', 'summary_en', 'summary_ar', 'image_path'])}>Save</button></>}
         {tab === 'Teachers' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
-          <Field label="Name (Arabic)" value={r.name_ar} onChange={(v) => set(r.id, 'name_ar', v)} />
-          <Field label="Specialty (Arabic)" value={r.specialty_ar} onChange={(v) => set(r.id, 'specialty_ar', v)} />
+          <Field dir="rtl" label="Name (Arabic)" value={r.name_ar} onChange={(v) => set(r.id, 'name_ar', v)} />
+          <Field dir="rtl" label="Specialty (Arabic)" value={r.specialty_ar} onChange={(v) => set(r.id, 'specialty_ar', v)} />
           <Field label="Short bio (English)" value={r.bio_en} onChange={(v) => set(r.id, 'bio_en', v)} area />
-          <Field label="Short bio (Arabic)" value={r.bio_ar} onChange={(v) => set(r.id, 'bio_ar', v)} area />
+          <Field dir="rtl" label="Short bio (Arabic)" value={r.bio_ar} onChange={(v) => set(r.id, 'bio_ar', v)} area />
           <label>Photo (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'photo_path', 'site-media', 5242880, e.target.files[0])} /></label>
           <label style={{ display: 'grid', gap: 4 }}>Teacher type
             <select value={r.teacher_type || 'local'} onChange={(e) => set(r.id, 'teacher_type', e.target.value)}><option value="local">Local</option><option value="foreign">Foreign</option></select></label>
@@ -212,11 +212,11 @@ function Inner() {
         {tab === 'Management' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
           <Field label="Name (English)" value={r.name} onChange={(v) => set(r.id, 'name', v)} />
-          <Field label="Name (Arabic)" value={r.name_ar} onChange={(v) => set(r.id, 'name_ar', v)} />
+          <Field dir="rtl" label="Name (Arabic)" value={r.name_ar} onChange={(v) => set(r.id, 'name_ar', v)} />
           <Field label="Role (English), e.g. Founder and CEO" value={r.role_en} onChange={(v) => set(r.id, 'role_en', v)} />
-          <Field label="Role (Arabic)" value={r.role_ar} onChange={(v) => set(r.id, 'role_ar', v)} />
+          <Field dir="rtl" label="Role (Arabic)" value={r.role_ar} onChange={(v) => set(r.id, 'role_ar', v)} />
           <Field label="Short bio (English)" value={r.bio_en} onChange={(v) => set(r.id, 'bio_en', v)} area />
-          <Field label="Short bio (Arabic)" value={r.bio_ar} onChange={(v) => set(r.id, 'bio_ar', v)} area />
+          <Field dir="rtl" label="Short bio (Arabic)" value={r.bio_ar} onChange={(v) => set(r.id, 'bio_ar', v)} area />
           <Field label="Level on the chart (1 = top, 2 = next level, 3 = ...)" type="number" value={r.level ?? 1} onChange={(v) => set(r.id, 'level', v === '' ? 1 : Math.max(1, Number(v)))} />
           <Field label="Order within the level (1 = first)" type="number" value={r.sort} onChange={(v) => set(r.id, 'sort', v === '' ? 0 : Number(v))} />
           <label>Photo (max 5 MB)<input type="file" accept="image/*" onChange={(e) => pic(r, 'photo_path', 'site-media', 5242880, e.target.files[0])} /></label>
@@ -239,10 +239,10 @@ function Inner() {
         {tab === 'Books' && <>
           <Check label="Show on website" value={r.published} onChange={(v) => set(r.id, 'published', v)} />
           <Field label="Title (English)" value={r.title_en} onChange={(v) => set(r.id, 'title_en', v)} />
-          <Field label="Title (Arabic)" value={r.title_ar} onChange={(v) => set(r.id, 'title_ar', v)} />
+          <Field dir="rtl" label="Title (Arabic)" value={r.title_ar} onChange={(v) => set(r.id, 'title_ar', v)} />
           <Field label="Author" value={r.author} onChange={(v) => set(r.id, 'author', v)} />
           <Field label="Description (English)" value={r.description_en} onChange={(v) => set(r.id, 'description_en', v)} area />
-          <Field label="Description (Arabic)" value={r.description_ar} onChange={(v) => set(r.id, 'description_ar', v)} area />
+          <Field dir="rtl" label="Description (Arabic)" value={r.description_ar} onChange={(v) => set(r.id, 'description_ar', v)} area />
           <Check label="Sold as PDF" value={r.has_digital} onChange={(v) => set(r.id, 'has_digital', v)} />
           {r.has_digital && <><Field label="PDF price" type="number" value={r.price_digital} onChange={(v) => set(r.id, 'price_digital', v === '' ? '' : Number(v))} />
             <label>PDF file (max 50 MB){r.file_path ? ' · uploaded' : ''}<input type="file" accept="application/pdf" onChange={(e) => pic(r, 'file_path', 'book-files', 52428800, e.target.files[0])} /></label></>}
