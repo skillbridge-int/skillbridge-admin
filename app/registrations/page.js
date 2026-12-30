@@ -36,7 +36,7 @@ function next(r, levels) {
   if (r.kind === 'advice') return r.advice_way === 'check' ? 'Wants a free level check on WhatsApp.' : 'Wants us to call or write and suggest a course.';
   return 'Confirm the fee and the start date.';
 }
-// 'A1.2' is only how the level is stored. Everybody sees its name: Beginner (A1)
+// 'A1.2' is only how the level is stored. Everybody sees its name: Beginner 2 (A1)
 const levelName = (levels, code) => levels.find((l) => l.code === code)?.name || code;
 const needsLevel = (r) => r.kind === 'group' || (r.kind === 'course' && r.courses?.slug === 'one-to-one');
 
