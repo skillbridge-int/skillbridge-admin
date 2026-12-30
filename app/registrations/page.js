@@ -20,9 +20,13 @@ export function waNumber(phone) {
   return n.length >= 10 && !n.startsWith('0') ? n : null;
 }
 
-const course = (r, l = 'en') => (r.courses ? r.courses[`cat_${l}`] || r.courses.name : '');
+// Italian comes as a local course (LYD) or an international course with a native Italian teacher (USD)
+const KIND = { en: { local: 'local course', foreign: 'international course' }, ar: { local: 'الدورة المحلية', foreign: 'الدورة الدولية' } };
+const kindOf = (r, l) => (r.language === 'it' && r.teacher_type ? `${l === 'ar' ? '، ' : ', '}${KIND[l][r.teacher_type]}` : '');
+const LANGUAGE = { en: { en: 'English', it: 'Italian' }, ar: { en: 'الإنجليزية', it: 'الإيطالية' } };
+const course = (r, l = 'en') => (r.courses ? r.courses[`cat_${l}`] || r.courses.name : LANGUAGE[l][r.language || 'en']) + kindOf(r, l);
 function what(r) {
-  if (r.kind === 'group') return 'English in a group';
+  if (r.kind === 'group') return `${LANGUAGE.en[r.language || 'en']} in a group${kindOf(r, 'en')}`;
   if (r.kind === 'interest') return `Interest in ${course(r)}`;
   if (r.kind === 'advice') return 'Not sure, wants advice';
   return course(r);
@@ -38,17 +42,17 @@ function next(r, levels) {
 }
 // 'A1.2' is only how the level is stored. Everybody sees its name: Beginner 2 (A1)
 const levelName = (levels, code) => levels.find((l) => l.code === code)?.name || code;
-const needsLevel = (r) => r.kind === 'group' || (r.kind === 'course' && r.courses?.slug === 'one-to-one');
+const needsLevel = (r) => r.kind === 'group' || (r.kind === 'course' && (r.courses?.slug === 'one-to-one' || r.language === 'it'));
 
 function message(r) {
   const minor = r.age_group === 'under18', to = minor ? r.guardian_name : r.full_name, c = course(r, r.lang);
   if (r.lang === 'ar') {
     const about = minor ? ` باسم ${r.full_name}` : '';
-    const rest = r.kind === 'group' ? 'متى يناسبك أن يحدد المعلّم المستوى مجانًا؟' : r.kind === 'interest' ? `سجّلنا الاهتمام بدورة ${c}، وسنخبرك بموعد أول مجموعة.` : r.kind === 'advice' ? 'أخبرنا بهدفك من الدورة، وسنقترح ما يناسبك.' : `نودّ تأكيد الرسوم وموعد البدء لدورة ${c}.`;
+    const rest = r.kind === 'group' ? `متى يناسبك أن يحدد المعلّم المستوى مجانًا في ${LANGUAGE.ar[r.language || 'en']}؟` : r.kind === 'interest' ? `سجّلنا الاهتمام بدورة ${c}، وسنخبرك بموعد أول مجموعة.` : r.kind === 'advice' ? 'أخبرنا بهدفك من الدورة، وسنقترح ما يناسبك.' : `نودّ تأكيد الرسوم وموعد البدء لدورة ${c}.`;
     return `مرحبًا ${to}، معك SkillBridge International. وصلنا التسجيل${about}، ورقمه ${r.ref}. ${rest}`;
   }
   const about = minor ? ` for ${r.full_name}` : '';
-  const rest = r.kind === 'group' ? 'When is a good time for a teacher to do the free level check?' : r.kind === 'interest' ? `We noted the interest in ${c} and will tell you when the first group starts.` : r.kind === 'advice' ? 'Tell us your goal, and we will suggest the right course.' : `We would like to confirm the fee and the start date for ${c}.`;
+  const rest = r.kind === 'group' ? `When is a good time for a teacher to do the free ${LANGUAGE.en[r.language || 'en']} level check?` : r.kind === 'interest' ? `We noted the interest in ${c} and will tell you when the first group starts.` : r.kind === 'advice' ? 'Tell us your goal, and we will suggest the right course.' : `We would like to confirm the fee and the start date for ${c}.`;
   return `Hello ${to}, this is SkillBridge International. We received the registration${about}, number ${r.ref}. ${rest}`;
 }
 
@@ -99,7 +103,7 @@ function Card({ r, levels, reload }) {
       </div>
       <div className="regedit">
         {(needsLevel(r) || r.kind === 'interest' || r.kind === 'advice') && <label>Level set by the teacher
-          <select value={level} onChange={(e) => setLevel(e.target.value)}><option value="">Not set yet</option>{levels.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>}
+          <select value={level} onChange={(e) => setLevel(e.target.value)}><option value="">Not set yet</option>{levels.filter((l) => l.language === (r.language || 'en') || r.kind === 'advice').map((l) => <option key={l.language + l.code} value={l.code}>{l.name}</option>)}</select></label>}
         <label className="grow">Internal note<input dir="auto" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Only staff see this" /></label>
         <button type="button" className={dirty ? '' : 'ghost'} disabled={busy || !dirty} onClick={() => save({}, 'Saved.')}>Save</button>
       </div>
@@ -117,17 +121,17 @@ function Inner() {
   const load = useCallback(async () => {
     const [r, c] = await Promise.all([
       supabase.from('registrations').select('*, courses(name,cat_en,cat_ar,slug,cefr)').order('created_at', { ascending: false }).limit(1000),
-      supabase.from('courses').select('cefr,sort,course_sublevels(n,name_en)').gt('sub_levels', 0).order('sort'),
+      supabase.from('courses').select('cefr,sort,language,course_sublevels(n,name_en)').gt('sub_levels', 0).order('sort'),
     ]);
     if (r.error) { setErr({ type: 'err', text: r.error.message }); return setRows([]); }
     setErr(null); setRows(r.data || []);
-    setLevels((c.data || []).flatMap((x) => [...(x.course_sublevels || [])].sort((a, b) => a.n - b.n).map((s) => ({ code: `${x.cefr}.${s.n}`, name: `${s.name_en} (${x.cefr})` }))));
+    setLevels((c.data || []).flatMap((x) => [...(x.course_sublevels || [])].sort((a, b) => a.n - b.n).map((s) => ({ language: x.language || 'en', code: `${x.cefr}.${s.n}`, name: `${s.name_en} (${x.cefr})` }))));
   }, []);
   useEffect(() => { load(); }, [load]);
   if (!rows) return <div className="card muted">Loading…</div>;
   const n = (s) => rows.filter((r) => r.status === s).length;
   const open = rows.filter((r) => r.status !== 'closed');
-  const groups = open.reduce((m, r) => { const k = r.placed_at_level ? levelName(levels, r.placed_at_level) : what(r); m[k] = (m[k] || 0) + 1; return m; }, {});
+  const groups = open.reduce((m, r) => { const k = r.placed_at_level ? `${LANGUAGE.en[r.language || 'en']}, ${levelName(levels, r.placed_at_level)}${kindOf(r, 'en')}` : what(r); m[k] = (m[k] || 0) + 1; return m; }, {});
   const find = q.trim().toLowerCase(), digits = find.replace(/\D/g, '');
   const shown = rows.filter((r) => (find ? [r.full_name, r.guardian_name, r.email, r.ref].some((v) => String(v || '').toLowerCase().includes(find)) || (digits.length > 3 && [r.phone, r.guardian_phone].some((v) => String(v || '').replace(/\D/g, '').includes(digits))) : tab === 'all' || r.status === tab));
   return (

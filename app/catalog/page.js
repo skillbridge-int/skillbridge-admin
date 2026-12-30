@@ -182,6 +182,7 @@ function Inner() {
               <label style={{ display: 'grid', gap: 4 }}>Language<select value={r.language || 'en'} onChange={(e) => set(r.id, 'language', e.target.value)}><option value="en">English</option><option value="it">Italian</option></select></label>
               <label style={{ display: 'grid', gap: 4 }}>For<select value={r.audience || 'adult'} onChange={(e) => set(r.id, 'audience', e.target.value)}><option value="adult">Adults</option><option value="child">Children</option></select></label>
               <label style={{ display: 'grid', gap: 4 }}>Taught as<select value={r.format || 'group'} onChange={(e) => set(r.id, 'format', e.target.value)}><option value="group">Group</option><option value="one">One to one</option></select></label></>}
+            {r.outcomes_from && <p className="muted">The sub-level names and outcomes are the same as {r.outcomes_from}. Edit them there.</p>}
             {[...(r.course_sublevels || [])].sort((a, b) => a.n - b.n).map((x) => (
               <details key={x.n}><summary style={{ cursor: 'pointer', padding: '8px 0', fontWeight: 600 }}>{x.name_en}: what students will be able to do</summary>
                 <div style={{ display: 'grid', gap: 8, padding: '4px 0 10px' }}>
