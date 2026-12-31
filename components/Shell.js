@@ -67,7 +67,7 @@ function AckBanner({ me, onCount }) {
 }
 
 const NAV = {
-  admin: [['/', 'Dashboard', 'dashboard'], ['/registrations', 'Registrations', 'students'], ['/students', 'Students', 'students'], ['/classes', 'Classes', 'classes'], ['/sessions', 'Sessions', 'sessions'], ['/log', 'Log a session', 'log'], ['/posts', 'Tasks & news', 'posts'], ['/notes', 'Lecture notes', 'classes'], ['/inbox', 'Teacher inbox', 'posts'], ['/reviews', 'Student reviews', 'posts'], ['/contributions', 'Book contributions', 'posts'], ['/reports', 'Student reports', 'posts'], ['/brief', 'Class brief', 'classes'], ['/families', 'Access', 'family'], ['/payments', 'Payments', 'payments'], ['/receipts', 'Receipts', 'payments'], ['/orders', 'Website orders', 'payments'], ['/catalog', 'Website catalog', 'classes'], ['/teachers', 'Teacher pay', 'teachers'], ['/settings', 'Settings', 'settings']],
+  admin: [['/', 'Dashboard', 'dashboard'], ['/registrations', 'Registrations', 'students'], ['/level-tests', 'Level tests', 'classes'], ['/students', 'Students', 'students'], ['/classes', 'Classes', 'classes'], ['/sessions', 'Sessions', 'sessions'], ['/log', 'Log a session', 'log'], ['/posts', 'Tasks & news', 'posts'], ['/notes', 'Lecture notes', 'classes'], ['/inbox', 'Teacher inbox', 'posts'], ['/reviews', 'Student reviews', 'posts'], ['/contributions', 'Book contributions', 'posts'], ['/reports', 'Student reports', 'posts'], ['/brief', 'Class brief', 'classes'], ['/families', 'Access', 'family'], ['/payments', 'Payments', 'payments'], ['/receipts', 'Receipts', 'payments'], ['/orders', 'Website orders', 'payments'], ['/catalog', 'Website catalog', 'classes'], ['/teachers', 'Teacher pay', 'teachers'], ['/settings', 'Settings', 'settings']],
   accountant: [['/', 'Dashboard', 'dashboard'], ['/students', 'Students', 'students'], ['/payments', 'Payments', 'payments'], ['/receipts', 'Receipts', 'payments'], ['/orders', 'Website orders', 'payments'], ['/teachers', 'Teacher pay', 'teachers']],
   coordinator: [['/students', 'Students', 'students'], ['/classes', 'Classes', 'classes'], ['/sessions', 'Sessions', 'sessions'], ['/log', 'Log a session', 'log'], ['/posts', 'Tasks & news', 'posts'], ['/notes', 'Lecture notes', 'classes'], ['/families', 'Access', 'family']],
   teacher: [['/teacher', 'My overview', 'home'], ['/log', 'Log a session', 'log'], ['/posts', 'Tasks & news', 'posts'], ['/notes', 'Lecture notes', 'classes'], ['/desk', 'Admin inbox', 'posts'], ['/reports', 'Student reports', 'posts'], ['/brief', 'Class brief', 'classes'], ['/sessions', 'My sessions', 'sessions']],
@@ -99,6 +99,7 @@ export default function Shell({ title, subtitle, roles, children }) {
     if (href === '/brief') return counts ? counts.briefIds.length : 0;
     if (href === '/inbox') return counts ? counts.deskAdmin : 0;
     if (href === '/registrations') return counts ? counts.registrations : 0;
+    if (href === '/level-tests') return counts ? Math.max(0, counts.levelTests) : 0;
     return 0;
   };
 
@@ -122,7 +123,8 @@ export default function Shell({ title, subtitle, roles, children }) {
   if (state === 'checking') return <div className="center muted"><div className="spinner" /></div>;
   if (state === 'denied') return <ClaimCode onSignOut={out} />;
 
-  const nav = NAV[auth.role] || [];
+  // a teacher sees Level tests only after an admin turns it on for that teacher
+  const nav = auth.role === 'teacher' && counts && counts.levelTests >= 0 ? [...NAV.teacher, ['/level-tests', 'Level tests', 'classes']] : NAV[auth.role] || [];
   const isActive = (href) => (href === '/' ? path === '/' : path.startsWith(href));
 
   return (
